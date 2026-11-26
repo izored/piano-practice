@@ -9,6 +9,8 @@ import { Sound } from './sound.js';
 import { NotePlayer } from './player.js';
 import { exportBars, exportRecording, safeFileName } from './export.js';
 import { SheetView } from './notation-view.js';
+import { renderMarkdown } from './markdown.js';
+import { VERSION } from './version.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
@@ -1478,6 +1480,43 @@ $('helpBtn').addEventListener('click', () => {
   $('helpDialog').showModal();
 });
 
+// ---------- built-in documentation: the guide and the changelog ----------
+
+const DOCS = { guide: ['docs/GUIDE.md', 'docs/'], news: ['CHANGELOG.md', ''] };
+
+async function openGuide(tab = 'guide') {
+  const [url, base] = DOCS[tab];
+  for (const b of document.querySelectorAll('[data-doc]')) b.setAttribute('aria-pressed', String(b.dataset.doc === tab));
+  const body = $('guideBody');
+  body.textContent = 'Loading…';
+  if (!$('guideDialog').open) $('guideDialog').showModal();
+  try {
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    body.innerHTML = renderMarkdown(await res.text(), base);
+  } catch {
+    body.innerHTML = `<p>Could not load ${url}. It is also on <a href="https://github.com/izored/piano-practice" target="_blank" rel="noopener">GitHub</a>.</p>`;
+  }
+  body.scrollTop = 0;
+  if (tab === 'news') {
+    settings.seenVersion = VERSION;
+    saveSettings();
+    $('versionBtn').classList.remove('new');
+  }
+}
+
+$('guideBtn').addEventListener('click', () => openGuide('guide'));
+$('versionBtn').addEventListener('click', () => openGuide('news'));
+for (const b of document.querySelectorAll('[data-doc]')) b.addEventListener('click', () => openGuide(b.dataset.doc));
+$('guideBody').addEventListener('click', (e) => {
+  // links to the other document open it in place
+  const a = e.target.closest && e.target.closest('a');
+  if (!a) return;
+  const href = a.getAttribute('href') || '';
+  if (/CHANGELOG\.md$/.test(href)) (e.preventDefault(), openGuide('news'));
+  else if (/GUIDE\.md$/.test(href)) (e.preventDefault(), openGuide('guide'));
+});
+
 // ---------- start ----------
 
 // v0.1 kept every piece in pieces/ (id "file:x.mid"); personal pieces now live in my-pieces/ ("mine:x.mid").
@@ -1502,6 +1541,8 @@ function clamp(v, lo, hi) {
 }
 
 async function start() {
+  $('versionBtn').textContent = 'v' + VERSION;
+  if (settings.seenVersion !== VERSION) $('versionBtn').classList.add('new');
   resize();
   sound.setVolume(settings.volume / 100);
   syncControls();

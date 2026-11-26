@@ -1,90 +1,81 @@
 # Piano Practice
 
-A local practice app for a real digital piano over MIDI. It shows falling notes and an 88-key
-keyboard, and in **wait mode** it waits until you play the right keys. Works with any MIDI file;
-it ships with the *La La Land x Up* medley.
+Learn a piece on your own digital piano. Piano Practice listens to your piano over MIDI, shows what to
+play (falling notes, an 88-key keyboard and sheet music), waits for you or plays along in time, plays
+the music on your piano so you can hear it first, and remembers which bars give you trouble.
 
-## Run it
+![Piano Practice playing Ode to Joy: sheet music with the current bar highlighted, falling notes and the keyboard](docs/screenshot.png)
 
-Needs [Node.js](https://nodejs.org) 18 or newer (no packages to install).
+**Use it now:** <https://izored.github.io/piano-practice/> in Chrome or Edge, with your piano connected by USB.
+Nothing to install, and nothing leaves your computer.
+
+## What it does
+
+- **Wait mode**: the music waits at every note or chord until you play it. Chords count in any order; wrong keys are shown and never move on.
+- **Play-along**: the music runs in time after a count-in; each note is judged on time, early, late or missed, with a pass summary that tells you if you rush or drag.
+- **Listen**: hear the phrase, the loop or the whole piece (on your piano, with its own sound), then carry on where you were. *Hear before each pass* for call and response.
+- **Hands**: right, left or both; *Other hand plays* while you practise one hand.
+- **Bars and tempo**: loop any bars, tempo 30-100%, metronome.
+- **Bar stats**: a strip shows where your mistakes are and suggests the weakest bars to loop next.
+- **Sheet music** drawn from the piece, with the current bar highlighted, plus the original PDF if you have it.
+- **Record and export**: record yourself (pedals included), play the take back on the piano, save takes and bar ranges as `.mid` files for Studio Pro, MuseScore or the piano.
+- **Any MIDI file**: demo pieces included; add your own.
+
+## Run it on your computer
+
+Needs [Node.js](https://nodejs.org) 18 or newer. No packages to install.
 
 ```
 npm start
 ```
 
-Then open **http://localhost:8765** in **Chrome** (or Edge). Allow MIDI when Chrome asks.
-Stop the server with `Ctrl+C`. (`node server.js` does the same as `npm start`.)
-Port taken? `$env:PORT=8766; npm start` in PowerShell.
+Then open <http://localhost:8765> in Chrome and allow MIDI when asked. `Ctrl+C` stops the server.
+Port taken? In PowerShell: `$env:PORT=8766; npm start`.
 
-## Practising
+## Documentation
 
-- **Wait mode**: the notes flow at the chosen tempo and stop at each note or chord until you play it.
-  Chords count when all their keys are down together, in any order. Playing ahead is fine: the
-  cursor jumps to you. Wrong keys light up red and never advance.
-- **Strict** (on by default): a wrong key that is still held stops a chord from counting.
-  When you practise one hand, the other hand's notes are never counted as wrong, so you can play along.
-- **Hands**: Right / Left / Both. The other hand is shown faded.
-- **Bars**: choose a range; **Loop** repeats it.
-- **Tempo**: 30-100% of the file's tempo.
-- **Look ahead**: how many bars of falling notes you see. **Zoom keys**: show only the keys the piece uses (bigger keys).
-- No piano at hand? Click the on-screen keys.
+- **[User guide](docs/GUIDE.md)**: a practice routine, every feature, shortcuts and troubleshooting. Also in the app (*Guide*).
+- **[What's new](CHANGELOG.md)**: the changes in each version. Also in the app (the version badge).
+- **[Contributing](CONTRIBUTING.md)**: development, tests and how releases are made.
 
-Colours: right hand blue, left hand amber, correct green, wrong red.
+## Your own pieces
 
-Keyboard shortcuts: `R` restart · `←` back one note · `→` skip a note · `1` `2` `3` right/left/both ·
-`L` loop on/off · `[` `]` tempo -/+ 5%.
+Put `.mid` files in the **`my-pieces/`** folder (git-ignored, so scores you don't own the rights to are never
+published) and reload the page, or click **Open MIDI…** in the app. *Hands…* sets which part is which hand.
+A PDF with the same name gets a *PDF* button. See [Your own pieces](docs/GUIDE.md#your-own-pieces).
 
-## Other pieces
+## Piano not showing up?
 
-- Copy any `.mid` file into the `my-pieces/` folder and reload the page. This folder is git-ignored,
-  so scores you don't own the rights to are never published. A PDF with the same name is opened by the PDF button. **Or**
-- click **Open MIDI…** (or drop a file on the page). Opened files are kept in this browser.
+Click **Help** in the app: it shows what Chrome sees and the last messages from your piano. In short: use a USB
+cable (Bluetooth MIDI often does not appear in Chrome on Windows), allow MIDI in the site settings, close other
+programs using the piano (DAWs), then click **Retry**.
 
-`pieces/` holds the demo pieces that ship with the app (public-domain melodies in simple arrangements;
-regenerate them with `node tools/make-demos.mjs`).
-
-Hands are detected automatically: files with two or more tracks use one part per track (the higher
-part is the right hand); a single track with several channels uses channels; a single
-track with one channel is split at middle C. If it is wrong, use **Hands…** to choose per part
-or move the split point. The choice is saved per piece.
-
-From sheet music: in MuseScore, *File → Export → MIDI*. For a PDF you need a MIDI or MusicXML version
-first (for example from MuseScore's PDF import), and check it: optical recognition makes mistakes.
-
-To see what the app makes of a file: `npm run inspect -- pieces/your-file.mid --bars`
-
-## Piano not showing up
-
-Click **Help** in the app: it shows what Chrome sees and the last messages from your piano.
-Short version: use a **USB cable** (Bluetooth MIDI often doesn't appear in Chrome on Windows), allow MIDI in
-the site settings, close other apps that use the piano's port (DAWs such as Studio Pro), then click **Retry**.
-
-## Notes on the La La Land x Up file
-
-This arrangement is not part of the repository (copyright). Locally, `my-pieces/lalaland-up-1.mid` is a copy of `lalaland-up-1.mid`, left as exported. Where it disagrees with the PDF:
-
-- **Bar 45, right hand, beat 1**: the PDF has E5 + G6; the MIDI has E6 + G7 (an octave higher).
-- **Bar 11, right hand**: the PDF shows a half note D (the bar is a beat short); the MIDI holds it as a dotted half.
-
-The file has no tempo marking: 120 BPM is MuseScore's default, and the 60 BPM in the last bar is the fermata.
-
-## Project layout
+## Development
 
 ```
-server.js          static server + /api/pieces listing (localhost only)
-index.html, css/   page and styles
-js/midifile.js     MIDI file reader
-js/piece.js        notes, hands, bars, tempo map
-js/wait-mode.js    wait-mode engine (no DOM, tested in Node)
-js/midi-input.js   Web MIDI devices and messages
-js/keyboard.js     key layout + keyboard drawing
-js/waterfall.js    falling notes
-js/app.js          UI wiring
-pieces/            MIDI files shown in the piece list
-test/              npm test
+npm test                                   # unit tests, rendering and app smoke tests (Node only, no browser)
+npm run inspect -- pieces/demo-ode-to-joy.mid --bars   # what the app reads from a MIDI file
+node tools/make-demos.mjs                  # rebuild the demo pieces
 ```
 
-## License
+```
+server.js            static server + /api/pieces (localhost only)
+index.html, css/     page and styles
+js/app.js            UI wiring
+js/midifile.js       MIDI reader          js/midi-writer.js  MIDI writer
+js/piece.js          notes, hands, bars, tempo map
+js/wait-mode.js      wait mode            js/play-along.js   play-along and Listen engine
+js/midi-input.js     Web MIDI devices     js/sound.js        speakers synth and MIDI out
+js/player.js         plays notes along the clock
+js/stats.js          per-bar stats        js/export.js       MIDI export
+js/notation.js       MIDI to notation     js/notation-view.js  draws it with VexFlow
+js/keyboard.js       keyboard             js/waterfall.js    falling notes
+docs/                user guide           pieces/            demo pieces
+my-pieces/           your pieces (not in git)
+vendor/vexflow/      VexFlow 4.2.5 (MIT)
+```
+
+## Licence
 
 Copyright (C) 2026 izored
 
@@ -94,3 +85,6 @@ License, or (at your option) any later version. See [LICENSE](LICENSE).
 
 In short: anyone may use, study, change and share this app. If you share a changed version, you must
 share its source code too, under the same licence, for free.
+
+Third-party: [VexFlow](https://github.com/0xfe/vexflow) 4.2.5, MIT licence (`vendor/vexflow/LICENSE`).
+The demo pieces are public-domain melodies in simple arrangements made for this project.

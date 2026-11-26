@@ -1,0 +1,5 @@
+* text=auto
+*.mid binary
+*.midi binary
+*.pdf binary
+*.png binary

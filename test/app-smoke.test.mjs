@@ -65,6 +65,7 @@ const byId = (id) => {
 const groups = {
   '[data-hands]': ['R', 'L', 'RL'].map((h) => Object.assign(el(), { dataset: { hands: h } })),
   '[data-mode]': ['wait', 'play'].map((m) => Object.assign(el(), { dataset: { mode: m } })),
+  '[data-doc]': ['guide', 'news'].map((d) => Object.assign(el(), { dataset: { doc: d } })),
 };
 let rafCallback = null;
 const winListeners = {};
@@ -235,5 +236,12 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(3);
   assert.match(byId('nextNotes').innerHTML, /Listening/, 'echo: listen first');
   frames(20);
+  // built-in docs render from the Markdown files
+  byId('guideBtn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.match(byId('guideBody').innerHTML, /<h2[^>]*>Piano Practice: user guide<\/h2>/);
+  byId('versionBtn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.match(byId('guideBody').innerHTML, /Changelog/);
   assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));
 });

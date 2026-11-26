@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Piano Practice</div>
+    <div class="brand">Piano Practice <button id="versionBtn" type="button" class="version" title="What's new">v</button></div>
 
     <div class="group piece-group">
       <label for="pieceSelect" class="sr">Piece</label>
@@ -26,6 +26,7 @@
       <select id="deviceSelect" title="MIDI input device"></select>
       <button id="retryBtn" type="button">Retry</button>
       <button id="helpBtn" type="button" title="Piano not showing up?">Help</button>
+      <button id="guideBtn" type="button" title="How to use the app">Guide</button>
     </div>
   </header>
 
@@ -186,6 +187,17 @@
       m.textContent = 'This page cannot run as a file. Start the server with "npm start" and open http://localhost:8765 in Chrome.';
     }
   </script>
+  <dialog id="guideDialog" class="guide-dialog" aria-label="Guide">
+    <div class="guide-head">
+      <div class="seg" role="tablist" aria-label="Documentation">
+        <button type="button" role="tab" data-doc="guide">Guide</button>
+        <button type="button" role="tab" data-doc="news">What's new</button>
+      </div>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <article id="guideBody" class="doc"></article>
+  </dialog>
+
   <script src="vendor/vexflow/vexflow-bravura.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
