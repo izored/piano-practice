@@ -7,13 +7,14 @@ import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
 import { Sound } from './sound.js';
 import { NotePlayer } from './player.js';
-import { PassTracker, EMPTY, barSummary, scoreStep, suggestLoops } from './stats.js';
+import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = {
   mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
   metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null,
+  listenWhat: 'phrase', listenMine: false, echo: false,
 };
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
 const saveSettings = () => store.set('pp.settings', settings);
@@ -30,10 +31,13 @@ const flashes = new Map(); // pitch -> time of a wrong key (fades red)
 const goodFlashes = new Map(); // pitch -> time of a hit in play-along (fades green)
 let feedback = []; // floating "early / late" labels in play-along
 let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
+const enteredBars = new Set(); // wait mode: bars this pass reached at their first note
+let statsSaveFailed = false;
 const layout = new KeyLayout();
 const midi = new MidiInput();
 const sound = new Sound();
 const accomp = new NotePlayer(sound); // the other hand, played by the app
+let listen = null; // a Listen playback in progress: { engine, player, from, to, then }
 
 // ---------- canvases ----------
 
@@ -109,7 +113,8 @@ function setPiece(e, data) {
   const from = clamp(cfg.from ?? 1, 1, n);
   $('fromBar').value = from;
   $('toBar').value = clamp(cfg.to ?? n, from, n);
-  tracker = new PassTracker(store.get('pp.stats.' + e.id, EMPTY()));
+  tracker = new PassTracker(validStats(store.get('pp.stats.' + e.id, null)));
+  enteredBars.clear();
   stripCells = [];
   applyKeyRange();
   makeEngine();
@@ -149,9 +154,11 @@ const isPlay = () => settings.mode === 'play';
 /** Create the engine for the current mode and piece. */
 function makeEngine() {
   if (!piece) return;
+  stopListen();
   stopSound();
   if (isPlay()) {
     engine = new PlayAlongEngine(piece);
+    engine.latencyMs = latencyMs();
     engine.on('result', (r) => {
       tracker.add(r.note.bar + 1, r.note.hand, 'notes');
       tracker.add(r.note.bar + 1, r.note.hand, r.kind);
@@ -166,18 +173,27 @@ function makeEngine() {
       if (tracker.flush()) saveStats();
       onPass(s);
     });
-    engine.on('done', () => showMessage('End of the range', 'Press Space or Start to play it again.'));
+    engine.on('loop', () => {
+      if (settings.echo) startListen('range', 'start');
+    });
+    engine.on('done', () => {
+      showMessage('End of the range', 'Press Space or Start to play it again.');
+      syncControls();
+    });
   } else {
     engine = new WaitEngine(piece);
     engine.on('wrong', ({ pitch, step }) => {
       flashes.set(pitch, performance.now());
-      tracker.add(step.bar + 1, handNear(pitch, step.tick, step.notes), 'wrong');
+      tracker.add(step.bar + 1, handNear(pitch, step.tick), 'wrong');
     });
     engine.on('step', (r) => {
       snapOffset += r.jump;
       recordStep(r);
     });
-    engine.on('loop', () => (snapOffset = 0));
+    engine.on('loop', () => {
+      snapOffset = 0;
+      if (settings.echo) startListen('range');
+    });
     engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
   }
   configure();
@@ -185,6 +201,7 @@ function makeEngine() {
 
 function configure() {
   if (!engine) return;
+  stopListen();
   const n = piece.bars.length;
   let from = clamp(parseInt($('fromBar').value, 10) || 1, 1, n);
   let to = clamp(parseInt($('toBar').value, 10) || n, 1, n);
@@ -195,7 +212,7 @@ function configure() {
   pieceCfg.to = to;
   savePieceCfg();
   stopSound();
-  tracker.discard();
+  discardPass();
   engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
   accomp.setNotes(settings.accomp ? accompNotes() : []);
   if (isPlay()) engine.pause();
@@ -222,14 +239,17 @@ function onPlayResult({ note, kind, offsetMs }) {
 }
 
 function addFeedback(pitch, text, color) {
-  feedback.push({ pitch, text, color, t: performance.now() });
+  const now = performance.now();
+  const last = feedback[feedback.length - 1];
+  if (last && now - last.t < 40 && last.text.split(' ')[0] === text.split(' ')[0]) return; // one label per chord
+  feedback.push({ pitch, text, color, t: now });
   if (feedback.length > 24) feedback.shift();
 }
 
 function onPass(s) {
   const pct = s.accuracy == null ? '–' : Math.round(s.accuracy * 100) + '%';
   let tendency = '';
-  if (s.meanOffsetMs != null && Math.abs(s.meanOffsetMs) >= 25) {
+  if (s.meanOffsetMs != null && Math.abs(s.meanOffsetMs) >= 35) {
     tendency = s.meanOffsetMs < 0 ? ` · you tend to rush (${Math.round(-s.meanOffsetMs)} ms early)` : ` · you tend to drag (${Math.round(s.meanOffsetMs)} ms late)`;
   }
   toast(`Pass ${s.loop + 1}: ${pct} · ${s.ontime} on time, ${s.early} early, ${s.late} late, ${s.missed} missed, ${s.wrong} wrong${tendency}`);
@@ -247,9 +267,20 @@ function handNear(pitch, tick, candidates) {
   return best ? best.hand : pitch >= 60 ? RIGHT : LEFT;
 }
 
+function discardPass() {
+  tracker.discard();
+  enteredBars.clear();
+}
+
+function validStats(d) {
+  return d && d.v === 1 && d.bars && typeof d.bars === 'object' ? d : EMPTY();
+}
+
 function recordStep(r) {
   const s = r.step;
   const barNo = s.bar + 1;
+  const prev = engine.steps[s.index - 1];
+  if (!prev || prev.bar !== s.bar) enteredBars.add(barNo); // only whole bars count as a pass
   const beatMs = 60000 / piece.tempoMap.bpmAt(s.tick) / (settings.tempo / 100);
   const hesitated = !r.skipped && r.waitedMs > Math.max(2000, 2 * beatMs);
   for (const hand of new Set(s.notes.map((n) => n.hand))) {
@@ -260,12 +291,18 @@ function recordStep(r) {
   }
   // fold in every bar we have left behind
   const next = engine.step;
-  const done = new Set([...tracker.pendingBars].filter((b) => !next || b !== next.bar + 1));
+  const left = [...tracker.pendingBars].filter((b) => !next || b !== next.bar + 1);
+  const done = new Set(left.filter((b) => enteredBars.has(b)));
+  tracker.drop(new Set(left.filter((b) => !enteredBars.has(b)))); // bars started midway (after Back): not a pass
+  for (const b of done) enteredBars.delete(b);
   if (done.size && tracker.flush(done)) saveStats();
 }
 
 function saveStats() {
-  if (entry) store.set('pp.stats.' + entry.id, tracker.data);
+  if (entry && !store.set('pp.stats.' + entry.id, tracker.data) && !statsSaveFailed) {
+    statsSaveFailed = true;
+    toast('Could not save practice stats: browser storage is full. Remove imported pieces you no longer need.');
+  }
   renderBarStrip();
 }
 
@@ -307,6 +344,9 @@ function renderBarStrip() {
     const by = Object.entries(sum.byHand).map(([h, v]) => `${h === 'R' ? 'RH' : 'LH'} ${Math.round(v * 100)}%`).join(', ');
     c.title = step < 0 ? `Bar ${b}: not practised yet` : `Bar ${b}: ${Math.round(sum.score * 100)}% mistakes (${by}), ${sum.passes} pass${sum.passes === 1 ? '' : 'es'}`;
   });
+  strip.classList.toggle('dense', n > 120);
+  const weak = stripCells.map((c, i) => [i + 1, barScore(tracker.data, i + 1, hands)]).filter(([, v]) => v != null && v >= 0.1).sort((x, y) => y[1] - x[1]).slice(0, 8);
+  strip.setAttribute('aria-label', weak.length ? `Bars with the most mistakes: ${weak.map(([b, v]) => `bar ${b} ${Math.round(v * 100)}%`).join(', ')}` : 'No bar with many mistakes yet');
   renderSuggestions();
 }
 
@@ -323,7 +363,8 @@ function renderSuggestions() {
   const sugg = suggestLoops(tracker.data, piece.bars.length, handsSet());
   box.replaceChildren();
   if (!sugg.length) {
-    const hasData = Object.keys(tracker.data.bars).length > 0;
+    const hands = handsSet();
+    const hasData = piece.bars.some((b) => barScore(tracker.data, b.number, hands) != null);
     box.textContent = hasData ? 'No weak bars right now. Nice!' : 'Play a few passes: your weakest bars will show here.';
     return;
   }
@@ -371,7 +412,7 @@ function applyKeyRange() {
 function noteOn(pitch, time = performance.now()) {
   if (sound.isEcho(pitch, time)) return; // the piano repeating a note we sent it
   held.add(pitch);
-  if (engine) engine.noteOn(pitch, time);
+  if (engine && !listen) engine.noteOn(pitch, time);
 }
 
 function noteOff(pitch, time = performance.now()) {
@@ -389,8 +430,13 @@ function allOff() {
 function togglePlay() {
   if (!engine || !isPlay()) return;
   sound.synth.ensure(); // audio needs a user gesture
+  if (listen) return stopListen();
   if (engine.paused) {
     hideMessage();
+    const atStart = engine.clock <= engine.rangeStart - engine.countInTicks + 1;
+    if (settings.echo && atStart) return startListen('range', 'start');
+    engine.latencyMs = latencyMs();
+    beatsScheduled.clear();
     engine.start();
   } else {
     engine.pause();
@@ -453,6 +499,85 @@ function setOutput(id) {
   if (!port) sound.synth.ensure();
 }
 
+// ---------- Listen: hear a reference, then carry on practising ----------
+
+/**
+ * Play a passage through the chosen output (your piano or the speakers) and show it falling,
+ * then return to practice exactly where you were.
+ * what: 'phrase' (the current bar and the next), 'range' (the loop range) or 'piece'.
+ * then: 'start' = start the play-along pass afterwards (hear-it-first flow).
+ */
+function startListen(what = settings.listenWhat, then = null) {
+  if (!piece || !engine) return;
+  if (listen) stopListen();
+  sound.synth.ensure();
+  if (isPlay()) engine.pause();
+  stopSound();
+  const n = piece.bars.length;
+  const here = engine.step ? engine.step.bar + 1 : piece.bars[barIndexAt(piece.bars, Math.max(engine.rangeStart, engine.clock))].number;
+  let from, to;
+  if (what === 'range') [from, to] = [engine.options.fromBar, engine.options.toBar];
+  else if (what === 'piece') [from, to] = [1, n];
+  else [from, to] = [here, Math.min(n, here + 1)];
+  const hands = settings.listenMine ? handsSet() : new Set([RIGHT, LEFT]);
+  const le = new PlayAlongEngine(piece, { score: false });
+  le.configure({ hands, fromBar: from, toBar: to, loop: false, tempo: settings.tempo / 100, countIn: 0 });
+  if (!le.expected.length) {
+    toast(`Nothing to hear in ${from === to ? `bar ${from}` : `bars ${from}–${to}`}.`);
+    return;
+  }
+  // start just before the first note rather than on a silent bar
+  le.clock = Math.max(le.rangeStart, le.expected[0].startTick - piece.ppq / 2);
+  const player = new NotePlayer(sound);
+  player.setNotes(le.expected);
+  le.on('done', () => stopListen(true));
+  le.start();
+  hideMessage();
+  listen = { engine: le, player, from, to, then };
+  syncControls();
+}
+
+/** Stop listening and give the music back to you. */
+function stopListen(finished = false) {
+  if (!listen) return;
+  const { then, player } = listen;
+  listen = null;
+  player.stop();
+  sound.allOff();
+  lastStatus = '';
+  if (isPlay() && engine) {
+    discardPass();
+    engine.restart();
+    if (finished && then === 'start') engine.start();
+    else showMessage('Your turn', 'Press Space to play along.');
+  } else if (finished) {
+    toast('Your turn', 1800);
+  }
+  syncControls();
+}
+
+function drawListen(now) {
+  const l = listen;
+  const clock = l.engine.clock;
+  const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))];
+  const pxPerTick = (wfSize.h * 0.94) / (settings.lookahead * (bar.endTick - bar.startTick));
+  const sounding = l.player.sounding;
+  drawWaterfall(wfCtx, wfSize.w, wfSize.h, {
+    piece,
+    layout,
+    clock,
+    pxPerTick,
+    hands: l.engine.options.hands,
+    rangeStart: l.engine.rangeStart,
+    rangeEnd: l.engine.rangeEnd,
+    sounding: new Set(sounding.keys()),
+    names: settings.names,
+    loop: false,
+    now,
+  });
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, sounding, preferFlats: piece.preferFlats, now });
+}
+
 function testSound() {
   sound.synth.ensure();
   [60, 64, 67, 72].forEach((p, i) => {
@@ -462,35 +587,56 @@ function testSound() {
   if (sound.midiOut && sound.midiOut.error) toast(`Could not send to the piano: ${sound.midiOut.error}`);
 }
 
-// metronome: a click on every beat while the play-along clock runs (always during the count-in)
-let lastBeatKey = null;
+// metronome: clicks scheduled slightly ahead on the audio clock so they land exactly on the beat
+// (not on the next animation frame). Always on during the count-in.
+const beatsScheduled = new Set();
+const LOOKAHEAD = 0.12; // seconds
+
+/** Audio output delay plus about one frame of display delay, in ms (subtracted from key presses). */
+function latencyMs() {
+  const ctx = sound.synth.ctx;
+  const audio = ctx ? (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : 0;
+  return Math.min(80, Math.round(audio * 1000 + 12));
+}
+
+/** The next beat at or after `tick` in play-along: { tick, accent, key }. */
+function nextBeat(tick) {
+  const e = engine;
+  const first = piece.bars[e.options.fromBar - 1];
+  if (tick < e.rangeStart) {
+    const base = e.rangeStart - e.countInTicks;
+    const k = Math.max(0, Math.ceil((tick - base) / first.beatTicks - 1e-6));
+    const t = base + k * first.beatTicks;
+    if (t < e.rangeStart) return { tick: t, accent: k === 0, key: `${e.loopCount}:c${k}`, countIn: true };
+    return { tick: e.rangeStart, accent: true, key: `${e.loopCount}:${e.rangeStart}`, countIn: false };
+  }
+  if (tick >= e.rangeEnd) return null;
+  const bar = piece.bars[barIndexAt(piece.bars, tick)];
+  const k = Math.ceil((tick - bar.startTick) / bar.beatTicks - 1e-6);
+  let t = bar.startTick + k * bar.beatTicks;
+  let accent = k === 0;
+  if (t >= bar.endTick) (t = bar.endTick), (accent = true);
+  if (t >= e.rangeEnd) {
+    // the loop point is beat 1 of the next count-in
+    if (!e.options.loop) return null;
+    return { tick: t, accent: true, key: `${e.loopCount + 1}:c0`, countIn: true };
+  }
+  return { tick: t, accent, key: `${e.loopCount}:${t}`, countIn: false };
+}
+
 function metronome() {
-  if (!isPlay() || !engine || engine.paused || engine.done) {
-    lastBeatKey = null;
+  if (!isPlay() || !engine || engine.paused || engine.done || listen) {
+    beatsScheduled.clear();
     return;
   }
-  const counting = engine.countingIn;
-  if (!counting && !settings.metronome) {
-    lastBeatKey = null;
-    return;
-  }
-  let key, accent;
-  if (counting) {
-    const bar = piece.bars[engine.options.fromBar - 1];
-    const beat = Math.floor((engine.clock - (engine.rangeStart - engine.countInTicks)) / bar.beatTicks);
-    key = 'c' + beat;
-    accent = beat === 0;
-  } else {
-    const bar = piece.bars[barIndexAt(piece.bars, engine.clock)];
-    const beat = Math.floor((engine.clock - bar.startTick) / bar.beatTicks);
-    key = bar.index + ':' + beat;
-    accent = beat === 0;
-  }
-  if (key !== lastBeatKey) {
-    if (lastBeatKey !== null) sound.click(accent);
-    else if (counting && key === 'c0') sound.click(true);
-    lastBeatKey = key;
-  }
+  const b = nextBeat(engine.clock);
+  if (!b || beatsScheduled.has(b.key)) return;
+  if (!b.countIn && !settings.metronome) return;
+  const inSec = (b.tick - engine.clock) / engine.tps();
+  if (inSec > LOOKAHEAD) return;
+  beatsScheduled.add(b.key);
+  if (beatsScheduled.size > 64) beatsScheduled.delete(beatsScheduled.values().next().value);
+  sound.clickAt(Math.max(0, inSec), b.accent);
 }
 
 // ---------- drawing ----------
@@ -499,7 +645,12 @@ let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (engine) {
+  if (listen) {
+    const l = listen;
+    l.engine.update(dt, now);
+    l.player.update(l.engine.clock, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq });
+    if (listen) updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, l.engine.clock))].number);
+  } else if (engine) {
     engine.update(dt, now);
     snapOffset *= Math.exp(-dt * 12);
     if (snapOffset < 1) snapOffset = 0;
@@ -532,6 +683,7 @@ function draw(now) {
     drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, now });
     return;
   }
+  if (listen) return drawListen(now);
   const clock = engine.clock - snapOffset;
   const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))];
   const barTicks = bar.endTick - bar.startTick;
@@ -569,6 +721,17 @@ function draw(now) {
 let lastStatus = '';
 function updateStatus() {
   if (!engine) return;
+  if (listen) {
+    const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, listen.engine.clock))].number;
+    const key = 'listen|' + barNo;
+    if (key === lastStatus) return;
+    lastStatus = key;
+    $('barNow').textContent = barNo;
+    const range = listen.from === listen.to ? `bar ${listen.from}` : `bars ${listen.from}–${listen.to}`;
+    $('nextNotes').innerHTML = `♪ Listening to ${range} <span class="muted">· ${sound.target === 'midi' ? 'on your piano' : 'on the speakers'} · Space or Esc to stop</span>`;
+    $('progress').textContent = 'then it is your turn';
+    return;
+  }
   const clock = Math.max(0, engine.clock - snapOffset);
   const barNo = piece.bars[barIndexAt(piece.bars, clock)].number;
   let next = '';
@@ -653,6 +816,10 @@ function syncControls() {
   $('fitChk').checked = settings.fit;
   $('metroChk').checked = settings.metronome;
   $('accompChk').checked = settings.accomp;
+  $('listenWhat').value = settings.listenWhat;
+  $('listenMineChk').checked = settings.listenMine;
+  $('echoChk').checked = settings.echo;
+  $('listenBtn').textContent = listen ? '■ Stop' : '♪ Listen';
   $('volume').value = settings.volume;
   $('accompLabel').hidden = settings.hands === 'RL';
   $('lookahead').value = settings.lookahead;
@@ -728,6 +895,20 @@ $('metroChk').addEventListener('change', (e) => {
 });
 $('playBtn').addEventListener('click', togglePlay);
 $('accompChk').addEventListener('change', (e) => setAccomp(e.target.checked));
+$('listenBtn').addEventListener('click', () => (listen ? stopListen() : startListen()));
+$('listenWhat').addEventListener('change', (e) => {
+  settings.listenWhat = e.target.value;
+  saveSettings();
+});
+$('listenMineChk').addEventListener('change', (e) => {
+  settings.listenMine = e.target.checked;
+  saveSettings();
+});
+$('echoChk').addEventListener('change', (e) => {
+  settings.echo = e.target.checked;
+  saveSettings();
+  if (settings.echo) sound.synth.ensure();
+});
 $('outputSelect').addEventListener('change', (e) => setOutput(e.target.value));
 $('testSoundBtn').addEventListener('click', testSound);
 $('volume').addEventListener('input', (e) => {
@@ -740,7 +921,7 @@ for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () 
 $('restartBtn').addEventListener('click', restart);
 $('backBtn').addEventListener('click', () => {
   if (!engine || isPlay()) return;
-  tracker.discard();
+  discardPass();
   engine.back();
   snapOffset = 0;
   hideMessage();
@@ -749,8 +930,9 @@ $('skipBtn').addEventListener('click', () => engine && !isPlay() && engine.skip(
 
 function restart() {
   if (!engine) return;
+  stopListen();
   stopSound();
-  tracker.discard();
+  discardPass();
   engine.loopCount = 0;
   engine.restart();
   snapOffset = 0;
@@ -760,6 +942,7 @@ function restart() {
     showMessage('Play-along', 'Press Space or Start. One bar of clicks counts you in.');
   } else if (engine.steps.length) {
     hideMessage();
+    if (settings.echo) startListen('range');
   }
   syncControls();
 }
@@ -770,9 +953,16 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || t.closest('dialog')) return;
   if (t.matches('input[type="number"], input[type="text"], select, textarea')) return;
   if (t.matches('input[type="range"]') && k.startsWith('Arrow')) return;
+  if (k === ' ' && e.repeat) return e.preventDefault(); // holding Space must not toggle over and over
   if (k === ' ' && t.matches('button')) t.blur(); // Space is the transport, not "click the focused button"
   if (k === 'r' || k === 'R') restart();
-  else if (k === ' ') togglePlay();
+  else if (k === ' ') {
+    if (listen) stopListen(); // Space always stops a Listen
+    else if (isPlay()) togglePlay(); // play-along: start / pause
+    else startListen(); // wait mode: hear this phrase, then carry on
+  }
+  else if (k === 'h' || k === 'H') listen ? stopListen() : startListen();
+  else if (k === 'Escape' && listen) stopListen();
   else if (k === 'ArrowLeft') $('backBtn').click();
   else if (k === 'ArrowRight') $('skipBtn').click();
   else if (k === '1') setHands('R');
@@ -790,7 +980,7 @@ window.addEventListener('keydown', (e) => {
 
 // bar strip: click a bar to loop it, drag across bars to loop several
 $('barStrip').addEventListener('pointerdown', (e) => {
-  if (!piece) return;
+  if (!piece || e.button > 0) return;
   const b = stripBarAt(e.clientX);
   stripDrag = { from: b, to: b };
   if ($('barStrip').setPointerCapture) $('barStrip').setPointerCapture(e.pointerId);
@@ -819,6 +1009,11 @@ $('resetStats').addEventListener('click', () => {
   if (!entry || !confirm(`Reset the practice stats for "${entry.name}"? This cannot be undone.`)) return;
   tracker = new PassTracker(EMPTY());
   saveStats();
+});
+
+// after choosing in a dropdown or number box, give the keys back to the shortcuts
+window.addEventListener('change', (e) => {
+  if (e.target && e.target.matches && e.target.matches('select, input[type="number"]')) e.target.blur();
 });
 
 // piece picker, open, drop
@@ -924,6 +1119,7 @@ $('partsApply').addEventListener('click', () => {
 $('forgetBtn').addEventListener('click', async () => {
   removeImported(entry.name);
   store.set('pp.piece.' + entry.id, {});
+  store.set('pp.stats.' + entry.id, EMPTY());
   $('partsDialog').close();
   await refreshLibrary();
   if (library.length) openEntry(library[0]);

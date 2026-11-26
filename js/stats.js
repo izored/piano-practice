@@ -55,6 +55,11 @@ export class PassTracker {
     return changed;
   }
 
+  /** Forget the pending data of some bars without saving it. */
+  drop(barNos) {
+    for (const key of [...this.pending.keys()]) if (barNos.has(Number(key.split('|')[0]))) this.pending.delete(key);
+  }
+
   /** Drop a half-played pass (restart, range change). */
   discard() {
     this.pending.clear();

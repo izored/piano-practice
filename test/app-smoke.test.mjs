@@ -180,6 +180,29 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(200);
   byId('testSoundBtn').click();
   key('w'); // back to wait mode
+  frames(5);
+  // Listen: plays the phrase, shows it, then gives practice back at the same note
+  const before = byId('progress').textContent;
+  key('h');
+  frames(5);
+  assert.match(byId('nextNotes').innerHTML, /Listening to bars? \d/);
+  assert.equal(byId('listenBtn').textContent, '■ Stop');
+  frames(600); // 2 bars at 60 BPM = 8 s
+  assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'listen finished by itself');
+  assert.equal(byId('progress').textContent, before, 'back at the same note');
+  key(' '); // Space in wait mode = listen
+  frames(3);
+  assert.match(byId('nextNotes').innerHTML, /Listening/);
+  key('Escape');
+  frames(3);
+  assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/);
+  // hear-before-each-pass in play-along
+  byId('echoChk').checked = true;
+  byId('echoChk').dispatch('change');
+  key('p');
+  key(' ');
+  frames(3);
+  assert.match(byId('nextNotes').innerHTML, /Listening/, 'echo: listen first');
   frames(20);
   assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));
 });

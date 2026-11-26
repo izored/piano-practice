@@ -93,9 +93,14 @@ export class Synth {
   }
 
   click(accent = false) {
+    this.clickAt(0, accent);
+  }
+
+  /** A metronome click `inSec` seconds from now, scheduled on the audio clock (no frame jitter). */
+  clickAt(inSec, accent = false) {
     const ctx = this.ensure();
     if (!ctx) return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + Math.max(0, inSec);
     const o = ctx.createOscillator();
     o.type = 'sine';
     o.frequency.value = accent ? 1760 : 1175;
@@ -204,9 +209,13 @@ export class Sound {
     this.synth.click(accent);
   }
 
+  clickAt(inSec, accent) {
+    this.synth.clickAt(inSec, accent);
+  }
+
   /** Did we just send this note to the piano? Then an incoming note-on is probably its echo. */
   isEcho(pitch, now = performance.now()) {
     const t = this.sentAt.get(pitch);
-    return t != null && now - t < 60;
+    return t != null && now - t < 30;
   }
 }

@@ -44,3 +44,14 @@ test('suggestions start at the weakest bar and grow over weak neighbours', () =>
   assert.deepEqual(s.map((x) => [x.from, x.to]), [[10, 11], [30, 30]]);
   assert.ok(Math.abs(s[0].score - 0.55) < 1e-9);
 });
+
+test('drop forgets bars started midway without saving them', () => {
+  const t = new PassTracker(EMPTY());
+  t.add(5, 'R', 'notes', 1);
+  t.add(6, 'R', 'notes', 3);
+  t.drop(new Set([5]));
+  assert.deepEqual([...t.pendingBars], [6]);
+  t.flush();
+  assert.equal(t.data.bars[5], undefined);
+  assert.equal(t.data.bars[6].R.passes, 1);
+});
