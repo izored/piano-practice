@@ -85,6 +85,20 @@
     <div id="progress" class="progress muted"></div>
   </section>
 
+  <section class="bars-panel" aria-label="Bars">
+    <div id="barStrip" class="bar-strip" title="Click a bar to loop it, drag across bars to loop several"></div>
+    <div class="bars-meta">
+      <span id="suggest" class="suggest"></span>
+      <span class="legend" aria-label="Colour scale">
+        <span class="muted">mistakes</span>
+        <span class="cell nodata" title="not practised yet"></span>
+        <span class="cell s0" title="under 5%"></span><span class="cell s1" title="5–15%"></span><span class="cell s2" title="15–30%"></span><span class="cell s3" title="30–50%"></span><span class="cell s4" title="50% or more"></span>
+        <span class="muted">few → many</span>
+      </span>
+      <button id="resetStats" type="button" class="small" title="Forget the practice stats of this piece">Reset stats</button>
+    </div>
+  </section>
+
   <main class="stage" id="stage">
     <canvas id="waterfall"></canvas>
     <div id="dropHint" class="drop-hint" hidden>Drop a .mid file to open it</div>

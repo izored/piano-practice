@@ -6,6 +6,7 @@ import { MidiInput } from './midi-input.js';
 import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
 import { Sound } from './sound.js';
+import { PassTracker, EMPTY, barSummary, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,7 @@ const held = new Set();
 const flashes = new Map(); // pitch -> time of a wrong key (fades red)
 const goodFlashes = new Map(); // pitch -> time of a hit in play-along (fades green)
 let feedback = []; // floating "early / late" labels in play-along
+let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
 const layout = new KeyLayout();
 const midi = new MidiInput();
 const sound = new Sound();
@@ -105,6 +107,8 @@ function setPiece(e, data) {
   const from = clamp(cfg.from ?? 1, 1, n);
   $('fromBar').value = from;
   $('toBar').value = clamp(cfg.to ?? n, from, n);
+  tracker = new PassTracker(store.get('pp.stats.' + e.id, EMPTY()));
+  stripCells = [];
   applyKeyRange();
   makeEngine();
 }
@@ -146,17 +150,31 @@ function makeEngine() {
   stopSound();
   if (isPlay()) {
     engine = new PlayAlongEngine(piece);
-    engine.on('result', onPlayResult);
-    engine.on('wrong', ({ pitch }) => {
+    engine.on('result', (r) => {
+      tracker.add(r.note.bar + 1, r.note.hand, 'notes');
+      tracker.add(r.note.bar + 1, r.note.hand, r.kind);
+      onPlayResult(r);
+    });
+    engine.on('wrong', ({ pitch, tick }) => {
       flashes.set(pitch, performance.now());
       addFeedback(pitch, '×', COLORS.bad);
+      tracker.add(barIndexAt(piece.bars, Math.max(0, tick)) + 1, handNear(pitch, tick), 'wrong');
     });
-    engine.on('pass', onPass);
+    engine.on('pass', (s) => {
+      if (tracker.flush()) saveStats();
+      onPass(s);
+    });
     engine.on('done', () => showMessage('End of the range', 'Press Space or Start to play it again.'));
   } else {
     engine = new WaitEngine(piece);
-    engine.on('wrong', ({ pitch }) => flashes.set(pitch, performance.now()));
-    engine.on('step', (r) => (snapOffset += r.jump));
+    engine.on('wrong', ({ pitch, step }) => {
+      flashes.set(pitch, performance.now());
+      tracker.add(step.bar + 1, handNear(pitch, step.tick, step.notes), 'wrong');
+    });
+    engine.on('step', (r) => {
+      snapOffset += r.jump;
+      recordStep(r);
+    });
     engine.on('loop', () => (snapOffset = 0));
     engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
   }
@@ -175,11 +193,13 @@ function configure() {
   pieceCfg.to = to;
   savePieceCfg();
   stopSound();
+  tracker.discard();
   engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
   if (isPlay()) engine.pause();
   snapOffset = 0;
   feedback = [];
   hideMessage();
+  renderBarStrip();
   const empty = isPlay() ? !engine.expected.length : !engine.steps.length;
   if (empty) {
     const who = settings.hands === 'R' ? 'right hand' : settings.hands === 'L' ? 'left hand' : 'either hand';
@@ -210,6 +230,128 @@ function onPass(s) {
     tendency = s.meanOffsetMs < 0 ? ` · you tend to rush (${Math.round(-s.meanOffsetMs)} ms early)` : ` · you tend to drag (${Math.round(s.meanOffsetMs)} ms late)`;
   }
   toast(`Pass ${s.loop + 1}: ${pct} · ${s.ontime} on time, ${s.early} early, ${s.late} late, ${s.missed} missed, ${s.wrong} wrong${tendency}`);
+}
+
+// ---------- per-bar stats ----------
+
+/** Which hand probably played a wrong key: the hand of the nearest expected note. */
+function handNear(pitch, tick, candidates) {
+  const hands = handsSet();
+  if (hands.size === 1) return [...hands][0];
+  const near = candidates || piece.notes.filter((n) => hands.has(n.hand) && Math.abs(n.startTick - tick) <= piece.ppq);
+  let best = null;
+  for (const n of near) if (!best || Math.abs(n.pitch - pitch) < Math.abs(best.pitch - pitch)) best = n;
+  return best ? best.hand : pitch >= 60 ? RIGHT : LEFT;
+}
+
+function recordStep(r) {
+  const s = r.step;
+  const barNo = s.bar + 1;
+  const beatMs = 60000 / piece.tempoMap.bpmAt(s.tick) / (settings.tempo / 100);
+  const hesitated = !r.skipped && r.waitedMs > Math.max(2000, 2 * beatMs);
+  for (const hand of new Set(s.notes.map((n) => n.hand))) {
+    const n = s.notes.filter((x) => x.hand === hand).length;
+    tracker.add(barNo, hand, 'notes', n);
+    if (r.skipped) tracker.add(barNo, hand, 'skipped', n);
+    if (hesitated) tracker.add(barNo, hand, 'slow');
+  }
+  // fold in every bar we have left behind
+  const next = engine.step;
+  const done = new Set([...tracker.pendingBars].filter((b) => !next || b !== next.bar + 1));
+  if (done.size && tracker.flush(done)) saveStats();
+}
+
+function saveStats() {
+  if (entry) store.set('pp.stats.' + entry.id, tracker.data);
+  renderBarStrip();
+}
+
+/** Play-along: fold in bars whose notes have all been judged. */
+function flushPlayedBars() {
+  if (!isPlay() || !engine || engine.paused) return;
+  const tail = piece.ppq; // one beat after the bar: its last notes are judged by then
+  const done = new Set([...tracker.pendingBars].filter((b) => piece.bars[b - 1].endTick + tail < engine.clock));
+  if (done.size && tracker.flush(done)) saveStats();
+}
+
+let stripCells = [];
+let stripNow = -1;
+let stripDrag = null;
+
+function renderBarStrip() {
+  if (!piece) return;
+  const strip = $('barStrip');
+  const n = piece.bars.length;
+  if (stripCells.length !== n) {
+    stripCells = [];
+    for (let b = 1; b <= n; b++) {
+      const c = document.createElement('span');
+      c.dataset.bar = String(b);
+      stripCells.push(c);
+    }
+    strip.replaceChildren(...stripCells);
+    stripNow = -1;
+  }
+  const hands = handsSet();
+  const from = Number($('fromBar').value);
+  const to = Number($('toBar').value);
+  stripCells.forEach((c, i) => {
+    const b = i + 1;
+    const sum = barSummary(tracker.data, b, hands);
+    const step = scoreStep(sum.score);
+    const sel = stripDrag && b >= Math.min(stripDrag.from, stripDrag.to) && b <= Math.max(stripDrag.from, stripDrag.to);
+    c.className = 'cell ' + (step < 0 ? 'nodata' : 's' + step) + (b >= from && b <= to ? ' inrange' : '') + (b === stripNow ? ' now' : '') + (sel ? ' sel' : '');
+    const by = Object.entries(sum.byHand).map(([h, v]) => `${h === 'R' ? 'RH' : 'LH'} ${Math.round(v * 100)}%`).join(', ');
+    c.title = step < 0 ? `Bar ${b}: not practised yet` : `Bar ${b}: ${Math.round(sum.score * 100)}% mistakes (${by}), ${sum.passes} pass${sum.passes === 1 ? '' : 'es'}`;
+  });
+  renderSuggestions();
+}
+
+function updateStripCursor(barNo) {
+  if (barNo === stripNow || !stripCells.length) return;
+  const old = stripCells[stripNow - 1];
+  if (old) old.className = old.className.replace(' now', '');
+  stripNow = barNo;
+  if (stripCells[barNo - 1]) stripCells[barNo - 1].className += ' now';
+}
+
+function renderSuggestions() {
+  const box = $('suggest');
+  const sugg = suggestLoops(tracker.data, piece.bars.length, handsSet());
+  box.replaceChildren();
+  if (!sugg.length) {
+    const hasData = Object.keys(tracker.data.bars).length > 0;
+    box.textContent = hasData ? 'No weak bars right now. Nice!' : 'Play a few passes: your weakest bars will show here.';
+    return;
+  }
+  const label = document.createElement('span');
+  label.className = 'muted';
+  label.textContent = 'Practise next: ';
+  box.append(label);
+  for (const s of sugg) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = `${s.from === s.to ? `Bar ${s.from}` : `Bars ${s.from}–${s.to}`} · ${Math.round(s.score * 100)}%`;
+    b.title = 'Loop these bars';
+    b.addEventListener('click', () => setRange(s.from, s.to, true));
+    box.append(b);
+  }
+}
+
+function setRange(from, to, loop) {
+  $('fromBar').value = Math.min(from, to);
+  $('toBar').value = Math.max(from, to);
+  if (loop && !settings.loop) {
+    settings.loop = true;
+    saveSettings();
+  }
+  configure();
+}
+
+function stripBarAt(clientX) {
+  const r = $('barStrip').getBoundingClientRect();
+  return clamp(Math.floor(((clientX - r.left) / Math.max(1, r.width)) * piece.bars.length) + 1, 1, piece.bars.length);
 }
 
 function applyKeyRange() {
@@ -300,6 +442,8 @@ function frame(now) {
     snapOffset *= Math.exp(-dt * 12);
     if (snapOffset < 1) snapOffset = 0;
     metronome();
+    flushPlayedBars();
+    updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock - snapOffset))].number);
   }
   draw(now);
   updateStatus();
@@ -520,6 +664,7 @@ $('playBtn').addEventListener('click', togglePlay);
 $('restartBtn').addEventListener('click', restart);
 $('backBtn').addEventListener('click', () => {
   if (!engine || isPlay()) return;
+  tracker.discard();
   engine.back();
   snapOffset = 0;
   hideMessage();
@@ -529,6 +674,7 @@ $('skipBtn').addEventListener('click', () => engine && !isPlay() && engine.skip(
 function restart() {
   if (!engine) return;
   stopSound();
+  tracker.discard();
   engine.loopCount = 0;
   engine.restart();
   snapOffset = 0;
@@ -564,6 +710,39 @@ window.addEventListener('keydown', (e) => {
   else if (k === ']' || k === '+' || k === '=') setTempo(settings.tempo + 5);
   else return;
   e.preventDefault();
+});
+
+// bar strip: click a bar to loop it, drag across bars to loop several
+$('barStrip').addEventListener('pointerdown', (e) => {
+  if (!piece) return;
+  const b = stripBarAt(e.clientX);
+  stripDrag = { from: b, to: b };
+  if ($('barStrip').setPointerCapture) $('barStrip').setPointerCapture(e.pointerId);
+  renderBarStrip();
+});
+$('barStrip').addEventListener('pointermove', (e) => {
+  if (!stripDrag) return;
+  const b = stripBarAt(e.clientX);
+  if (b !== stripDrag.to) {
+    stripDrag.to = b;
+    renderBarStrip();
+  }
+});
+const endStripDrag = () => {
+  if (!stripDrag) return;
+  const { from, to } = stripDrag;
+  stripDrag = null;
+  setRange(from, to, true);
+};
+$('barStrip').addEventListener('pointerup', endStripDrag);
+$('barStrip').addEventListener('pointercancel', () => {
+  stripDrag = null;
+  renderBarStrip();
+});
+$('resetStats').addEventListener('click', () => {
+  if (!entry || !confirm(`Reset the practice stats for "${entry.name}"? This cannot be undone.`)) return;
+  tracker = new PassTracker(EMPTY());
+  saveStats();
 });
 
 // piece picker, open, drop

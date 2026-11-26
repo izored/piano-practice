@@ -161,6 +161,13 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.match(byId('nextNotes').innerHTML, /Count-in/);
   frames(400); // through the count-in and into the music
   assert.match(byId('nextNotes').innerHTML, /missed/, 'nobody plays, so notes are missed');
+  frames(300);
+  const statsKey = [...storage.keys()].find((k) => k.startsWith('pp.stats.'));
+  assert.ok(statsKey, 'per-bar stats saved');
+  const saved = JSON.parse(storage.get(statsKey));
+  assert.ok(saved.bars[1].R.score > 0.9, 'bar 1 all missed');
+  assert.match(byId('barStrip').children[0].className, /\bs4\b/, 'strip shows bar 1 as weak');
+  assert.ok(byId('suggest').children.some((c) => /Bar/.test(c.textContent)), 'suggests a loop');
   key('m'); // metronome on
   frames(100);
   key(' '); // pause
