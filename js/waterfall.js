@@ -9,7 +9,8 @@ import { noteName } from './piece.js';
  *   hands: Set of practised hands, rangeStart, rangeEnd, loop,
  *   noteState(note) -> 'current' | 'done' | 'ontime' | 'early' | 'late' | 'missed' | null,
  *   sounding: Set of pitches playing right now (Listen), names: boolean,
- *   feedback: [{ pitch, text, color, t }], now
+ *   feedback: [{ pitch, text, color, t }], now,
+ *   pedal: { intervals: [{ down, up }], suggested, laneX, laneW }  (sustain pedal blocks in a lane at the right)
  * }
  */
 export function drawWaterfall(ctx, w, h, v) {
@@ -53,6 +54,35 @@ export function drawWaterfall(ctx, w, h, v) {
     }
   }
 
+  // sustain pedal: blocks falling in their own lane, a gap where the pedal changes
+  if (v.pedal && v.pedal.laneW > 0) {
+    const lx = v.pedal.laneX;
+    const lw = v.pedal.laneW;
+    ctx.fillStyle = '#0c0e13';
+    ctx.fillRect(lx, 0, lw, h);
+    ctx.fillStyle = '#232836';
+    ctx.fillRect(Math.round(lx), 0, 1, h);
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (const iv of v.pedal.intervals) {
+      if (iv.up < clock || iv.down > topTick) continue;
+      const y0 = Math.max(0, y(iv.up)) + 1;
+      const y1 = Math.min(h, y(iv.down));
+      if (y1 - y0 < 2) continue;
+      ctx.globalAlpha = v.pedal.suggested ? 0.55 : 0.9;
+      ctx.fillStyle = '#c9ced8';
+      roundRect(ctx, lx + 6, y0, lw - 12, y1 - y0, Math.min(4, (lw - 12) / 3));
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (y1 - y0 > 26) {
+        ctx.fillStyle = '#0b0d11';
+        ctx.fillText('Ped', lx + lw / 2, y1 - 4);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // outside the practice range
   ctx.fillStyle = 'rgba(5,6,9,0.62)';
   if (v.rangeEnd < topTick) ctx.fillRect(0, 0, w, Math.max(0, y(v.rangeEnd)));
@@ -62,7 +92,7 @@ export function drawWaterfall(ctx, w, h, v) {
     ctx.fillStyle = '#8a93a6';
     ctx.fillRect(0, yy, w, 2);
     ctx.textAlign = 'right';
-    ctx.fillText(v.loop ? 'loop end' : 'end of range', w - 8, yy - 4);
+    ctx.fillText(v.loop ? 'loop end' : 'end of range', (v.pedal && v.pedal.laneW ? v.pedal.laneX : w) - 8, yy - 4);
     ctx.textAlign = 'left';
   }
   if (v.rangeStart > clock && v.rangeStart < topTick) {

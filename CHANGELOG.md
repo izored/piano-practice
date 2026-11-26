@@ -13,6 +13,7 @@ All notable changes to Piano Practice are listed here. The format follows
 - **Sustain pedal.** Each piece has a pedal choice next to *Sound*: **as written** (the pedal in the MIDI file), **suggested**, or **none**.
   - Listen and *Other hand plays* now press the pedal, on the piano or the speakers, so the music sounds legato the way a pianist plays it.
   - The sheet shows the pedal under the left hand: *Ped.* and a line, with a notch where it changes. A suggested pedal is drawn in grey.
+  - The falling notes get a pedal lane: pedal blocks come down like notes, and a **Pedal** key next to the keyboard shows when the pedal is wanted and when your foot presses it.
   - **Suggested pedal** for pieces without one: it changes where the left-hand harmony changes, holds over tied chords and broken chords, and lifts when the left hand rests.
   - Sostenuto and soft pedals in a file are played too, and *Bars .mid* exports keep the pedal.
 - Link option `pedal=file|auto|off`.

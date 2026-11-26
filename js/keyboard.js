@@ -69,6 +69,7 @@ export class KeyLayout {
  *   targets: Map<pitch, 'R'|'L'|'B'>, good: Set, wrong: Set, held: Set,
  *   flashes: Map<pitch, msTimestamp>  (recent wrong notes, fade out)
  *   sounding: Map<pitch, 'R'|'L'>  (notes the app is playing: accompaniment, Listen)
+ *   pedalLane: { x, w, target, foot, app }  (the pedal key: the music wants it down / your foot / the app)
  *   preferFlats, now
  * }
  */
@@ -136,6 +137,8 @@ export function drawKeyboard(ctx, layout, w, h, state) {
   ctx.fillStyle = '#3a1f26';
   ctx.fillRect(0, 0, w, top);
 
+  if (state.pedalLane && state.pedalLane.w > 0) drawPedalKey(ctx, state.pedalLane, top, h);
+
   // labels
   const fs = Math.max(9, Math.min(15, layout.W * 0.38));
   ctx.textAlign = 'center';
@@ -162,6 +165,29 @@ export function drawKeyboard(ctx, layout, w, h, state) {
       ctx.fillText(name, k.x + k.w / 2, top + kh - 10);
     }
   }
+}
+
+/** The sustain pedal, drawn as a key at the right of the keyboard. */
+function drawPedalKey(ctx, lane, top, h) {
+  const x = lane.x + 5;
+  const w = lane.w - 10;
+  const y = top + 8;
+  const ph = h - y - 10;
+  ctx.fillStyle = lane.foot ? '#e7e9ee' : lane.app ? '#8a8f98' : '#1c1f26';
+  roundRect(ctx, x, y, w, ph, 6);
+  ctx.fill();
+  ctx.lineWidth = lane.target ? 2 : 1;
+  ctx.strokeStyle = lane.target ? '#c9ced8' : '#2f3542';
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(x + w / 2, y + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = lane.foot || lane.app ? '#0b0d11' : '#8b909a';
+  ctx.font = '700 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Pedal', 0, 0);
+  ctx.restore();
 }
 
 export function roundRect(ctx, x, y, w, h, rTop, rBottom = rTop) {

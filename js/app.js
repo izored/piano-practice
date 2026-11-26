@@ -38,6 +38,31 @@ const goodFlashes = new Map(); // pitch -> time of a hit in play-along (fades gr
 let feedback = []; // floating "early / late" labels in play-along
 let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
 let pedalInfo = { events: [], intervals: [], suggested: false }; // the sustain pedal of this piece (as written / suggested / none)
+let footPedal = false; // your own sustain pedal, from the piano
+const PEDAL_LANE = 34; // px at the right of the falling notes and keyboard, when the piece has a pedal
+const pedalLaneW = () => (pedalInfo.intervals.length ? PEDAL_LANE : 0);
+
+/** Is the pedal down at this tick in the piece's pedal (as written or suggested)? */
+function pedalWanted(tick) {
+  const iv = pedalInfo.intervals;
+  let lo = 0, hi = iv.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (iv[mid].up <= tick) lo = mid + 1;
+    else if (iv[mid].down > tick) hi = mid - 1;
+    else return true;
+  }
+  return false;
+}
+
+function pedalView() {
+  return { intervals: pedalInfo.intervals, suggested: pedalInfo.suggested, laneX: layout.width, laneW: pedalLaneW() };
+}
+
+function pedalKey(tick, appDown) {
+  // look a 16th ahead: the pedal goes down just after a change, the outline shows it is wanted now
+  return { x: layout.width, w: pedalLaneW(), target: !!piece && pedalWanted(tick + piece.ppq / 4), foot: footPedal, app: appDown };
+}
 const enteredBars = new Set(); // wait mode: bars this pass reached at their first note
 let statsSaveFailed = false;
 const layout = new KeyLayout();
@@ -76,7 +101,7 @@ function resize() {
   sheet.key = null;
   wfSize = fitCanvas(wfCanvas, wfCtx);
   kbSize = fitCanvas(kbCanvas, kbCtx);
-  layout.resize(kbSize.w);
+  layout.resize(kbSize.w - pedalLaneW());
 }
 new ResizeObserver(resize).observe(document.body);
 
@@ -457,7 +482,7 @@ function applyKeyRange() {
   } else {
     layout.setRange(21, 108);
   }
-  layout.resize(kbSize.w || kbCanvas.getBoundingClientRect().width);
+  layout.resize((kbSize.w || kbCanvas.getBoundingClientRect().width) - pedalLaneW());
 }
 
 const echoDropped = new Set(); // pitches whose note-on was the piano echoing us: drop their note-off too
@@ -558,6 +583,7 @@ function refreshPedal() {
   if (sel.options && sel.options[0]) sel.options[0].textContent = written ? 'Pedal as written' : 'Pedal as written (none in this file)';
   sel.value = pedalMode();
   sheet.key = null;
+  if (layout.keys) applyKeyRange(); // the pedal lane appears or goes
 }
 
 /** The pedal the accompaniment plays: only while the app plays the other hand. */
@@ -718,8 +744,9 @@ function drawListen(now) {
     names: settings.names,
     loop: false,
     now,
+    pedal: pedalView(),
   });
-  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, sounding, preferFlats: piece.preferFlats, now });
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, sounding, preferFlats: piece.preferFlats, now, pedalLane: pedalKey(clock, l.player.sustained) });
 }
 
 // ---------- record what you play, export MIDI files ----------
@@ -991,6 +1018,7 @@ function draw(now) {
     loop: settings.loop,
     feedback,
     now,
+    pedal: pedalView(),
   });
 
   let targets, good, wrong;
@@ -1006,7 +1034,7 @@ function draw(now) {
     good = engine.fresh;
     wrong = engine.wrongHeld;
   }
-  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets, good, wrong, held, flashes, sounding: accomp.sounding, preferFlats: piece.preferFlats, now });
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets, good, wrong, held, flashes, sounding: accomp.sounding, preferFlats: piece.preferFlats, now, pedalLane: pedalKey(engine.step ? engine.step.tick : clock, accomp.sustained) });
 }
 
 let lastStatus = '';
@@ -1591,7 +1619,11 @@ midi.on('cc', ({ controller, value, time }) => {
   record({ time, type: 'cc', controller, value });
 });
 midi.on('noteoff', ({ pitch, time, channel }) => noteOff(pitch, time, channel));
-midi.on('alloff', allOff);
+midi.on('alloff', () => {
+  footPedal = false;
+  allOff();
+});
+midi.on('pedal', (down) => (footPedal = down));
 midi.on('message', () => {
   if ($('helpDialog').open) $('monitorLog').textContent = midi.monitor.join('\n');
 });

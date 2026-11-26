@@ -106,6 +106,9 @@ What it does:
   while the app holds it.
 - The **sheet** shows the pedal under the left hand: *Ped.*, a line while it is down, and a notch where it changes
   (lift and press again just after the new notes). A suggested pedal is drawn in grey.
+- The **falling notes** get a pedal lane at the right: pedal blocks come down like notes, with a small gap where the
+  pedal changes (lighter when suggested). Next to the keyboard, the **Pedal** key gets an outline when the music wants
+  the pedal down, and lights up when your foot presses it (grey when the app holds it).
 - **⤓ Bars .mid** keeps the pedal in the file, and **● Rec** records your own pedal.
 
 ## Your bar stats
