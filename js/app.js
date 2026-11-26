@@ -8,13 +8,14 @@ import { drawWaterfall } from './waterfall.js';
 import { Sound } from './sound.js';
 import { NotePlayer } from './player.js';
 import { exportBars, exportRecording, safeFileName } from './export.js';
+import { SheetView } from './notation-view.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = {
   mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
-  metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null,
+  metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null, sheet: true,
   listenWhat: 'phrase', listenMine: false, echo: false,
 };
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
@@ -45,6 +46,9 @@ let takePlay = null; // playing the take back: { t0, idx }
 
 // ---------- canvases ----------
 
+const sheet = new SheetView($('sheet'));
+let sheetSize = { w: 0, h: 0 };
+let pieceMeta = null; // optional my-pieces/<name>.json, e.g. { "pdfPages": [1, 34, 58] }
 const wfCanvas = $('waterfall');
 const kbCanvas = $('keyboard');
 const wfCtx = wfCanvas.getContext('2d');
@@ -62,6 +66,9 @@ function fitCanvas(canvas, ctx) {
 }
 
 function resize() {
+  const r = $('sheet').getBoundingClientRect();
+  sheetSize = { w: r.width, h: r.height };
+  sheet.key = null;
   wfSize = fitCanvas(wfCanvas, wfCtx);
   kbSize = fitCanvas(kbCanvas, kbCtx);
   layout.resize(kbSize.w);
@@ -118,10 +125,38 @@ function setPiece(e, data) {
   $('fromBar').value = from;
   $('toBar').value = clamp(cfg.to ?? n, from, n);
   tracker = new PassTracker(validStats(store.get('pp.stats.' + e.id, null)));
+  loadMeta(e);
   enteredBars.clear();
   stripCells = [];
   applyKeyRange();
   makeEngine();
+}
+
+async function loadMeta(e) {
+  pieceMeta = null;
+  $('pdfBtn').hidden = !e.pdf;
+  if (!e.meta) return;
+  try {
+    const res = await fetch(e.meta, { cache: 'no-cache' });
+    if (res.ok && entry === e) pieceMeta = await res.json();
+  } catch {
+    // optional file
+  }
+}
+
+function openPdf() {
+  if (!entry || !entry.pdf) return;
+  const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, (listen ? listen.engine : engine).clock))].number;
+  const pages = (pieceMeta && Array.isArray(pieceMeta.pdfPages) && pieceMeta.pdfPages) || [];
+  const page = Math.max(1, pages.filter((b) => b <= bar).length);
+  window.open(`${entry.pdf}#page=${page}`, '_blank', 'noopener');
+}
+
+/** Sheet music: the current bar highlighted, the notes to play now in the hand colours. */
+function drawSheet(clock, highlight) {
+  if (!settings.sheet || !sheet.available || !piece) return;
+  const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))].number;
+  sheet.render({ piece, barNo, highlight, width: sheetSize.w, height: sheetSize.h, dpr: window.devicePixelRatio || 1 });
 }
 
 function savePieceCfg() {
@@ -599,6 +634,7 @@ function drawListen(now) {
   const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))];
   const pxPerTick = (wfSize.h * 0.94) / (settings.lookahead * (bar.endTick - bar.startTick));
   const sounding = l.player.sounding;
+  drawSheet(clock, new Map(l.engine.expected.filter((n) => n.startTick <= clock && n.endTick > clock).map((n) => [n.id, n.hand])));
   drawWaterfall(wfCtx, wfSize.w, wfSize.h, {
     piece,
     layout,
@@ -865,8 +901,10 @@ function draw(now) {
   });
 
   let targets, good, wrong;
+  const due = isPlay() ? engine.dueNotes() : engine.step ? engine.step.notes : [];
+  drawSheet(clock, new Map(due.map((n) => [n.id, n.hand])));
   if (isPlay()) {
-    targets = new Map(engine.dueNotes().map((n) => [n.pitch, n.hand]));
+    targets = new Map(due.map((n) => [n.pitch, n.hand]));
     good = new Set([...goodFlashes].filter(([, t]) => now - t < 220).map(([p]) => p));
     wrong = new Set([...flashes].filter(([p, t]) => now - t < 220 && held.has(p)).map(([p]) => p));
   } else {
@@ -988,6 +1026,8 @@ function syncControls() {
   $('volume').value = settings.volume;
   $('accompLabel').hidden = settings.hands === 'RL';
   $('lookahead').value = settings.lookahead;
+  $('sheetChk').checked = settings.sheet;
+  $('sheetPanel').hidden = !settings.sheet || !sheet.available;
   const play = isPlay();
   $('playBtn').hidden = !play;
   $('playBtn').textContent = engine && play && !engine.paused ? '❚❚ Pause' : '▶ Start';
@@ -1053,6 +1093,13 @@ $('namesChk').addEventListener('change', (e) => {
   settings.names = e.target.checked;
   saveSettings();
 });
+$('sheetChk').addEventListener('change', (e) => {
+  settings.sheet = e.target.checked;
+  saveSettings();
+  syncControls();
+  resize();
+});
+$('pdfBtn').addEventListener('click', openPdf);
 $('metroChk').addEventListener('change', (e) => {
   settings.metronome = e.target.checked;
   saveSettings();

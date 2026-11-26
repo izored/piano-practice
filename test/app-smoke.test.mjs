@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+globalThis.Vex = { Flow: createRequire(import.meta.url)('../vendor/vexflow/vexflow-bravura.js') };
 
 const root = new URL('../', import.meta.url);
 const errors = [];
@@ -144,6 +146,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.equal(errors.length, 0, errors.map((e) => e.stack).join('\n'));
   assert.match(document.title, /demo/i);
   frames(30);
+  assert.equal(byId('sheetPanel').hidden, false, 'sheet music shown');
 
   // wait mode: press the shown keys on the on-screen keyboard path
   key('3'); // both hands

@@ -104,6 +104,7 @@
       <label class="check" title="Show only the keys this piece uses, so they are bigger"><input id="fitChk" type="checkbox"> Zoom keys</label>
       <label class="check" id="strictLabel" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
       <label class="check"><input id="namesChk" type="checkbox" checked> Names</label>
+      <label class="check" title="Show the notes as sheet music, with the current bar highlighted"><input id="sheetChk" type="checkbox" checked> Sheet</label>
     </div>
   </section>
 
@@ -125,6 +126,11 @@
       </span>
       <button id="resetStats" type="button" class="small" title="Forget the practice stats of this piece">Reset stats</button>
     </div>
+  </section>
+
+  <section id="sheetPanel" class="sheet" aria-label="Sheet music">
+    <canvas id="sheet"></canvas>
+    <button id="pdfBtn" type="button" class="small pdf-btn" title="Open the original sheet music (PDF) at this bar's page" hidden>PDF</button>
   </section>
 
   <main class="stage" id="stage">
@@ -180,6 +186,7 @@
       m.textContent = 'This page cannot run as a file. Start the server with "npm start" and open http://localhost:8765 in Chrome.';
     }
   </script>
+  <script src="vendor/vexflow/vexflow-bravura.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
