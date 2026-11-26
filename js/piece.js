@@ -93,7 +93,7 @@ export function buildPiece(smf, { name = 'Untitled', handMap = null, splitPitch 
     tempoMap,
     key,
     keySigs,
-    preferFlats: key.sharpsFlats < 0,
+    preferFlats: key.sharpsFlats || 0, // key signature, used to spell note names
     endTick: bars.length ? bars[bars.length - 1].endTick : lastNoteEnd,
     maxNoteTicks: notes.reduce((m, n) => Math.max(m, n.endTick - n.startTick), 0),
     counts: {
@@ -282,11 +282,32 @@ export function resolveHandMap(parts, overrides) {
 
 // ---------- names ----------
 
-const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const SHARP = [['c', ''], ['c', '#'], ['d', ''], ['d', '#'], ['e', ''], ['f', ''], ['f', '#'], ['g', ''], ['g', '#'], ['a', ''], ['a', '#'], ['b', '']];
+const FLAT = [['c', ''], ['d', 'b'], ['d', ''], ['e', 'b'], ['e', ''], ['f', ''], ['g', 'b'], ['g', ''], ['a', 'b'], ['a', ''], ['b', 'b'], ['b', '']];
 
-export function noteName(pitch, preferFlats = false) {
-  return (preferFlats ? FLAT_NAMES : SHARP_NAMES)[pitch % 12] + (Math.floor(pitch / 12) - 1);
+/**
+ * Spell a pitch in a key. `key` is the key signature (sharps > 0, flats < 0), or true/false for
+ * plain flats/sharps. Notes of the key follow the signature; the other black keys get the usual
+ * spelling: #1, #4 and #5 (leading tones, e.g. C# in F major / D minor), b3 and b7.
+ */
+export function spell(pitch, key) {
+  const sf = typeof key === 'boolean' ? (key ? -1 : 1) : Number(key) || 0;
+  const tonic = (((sf * 7) % 12) + 12) % 12;
+  const pc = pitch % 12;
+  const rel = (pc - tonic + 12) % 12;
+  let flat;
+  if (![1, 3, 6, 8, 10].includes(pc)) flat = false;
+  else if ([1, 6, 8].includes(rel)) flat = false;
+  else if ([3, 10].includes(rel)) flat = true;
+  else flat = sf < 0;
+  const [letter, acc] = (flat ? FLAT : SHARP)[pc];
+  return { letter, acc, octave: Math.floor(pitch / 12) - 1 };
+}
+
+/** "F#4", "Bb5"... `key`: key signature number (piece.preferFlats) or true/false. */
+export function noteName(pitch, key = false) {
+  const s = spell(pitch, key);
+  return s.letter.toUpperCase() + s.acc + s.octave;
 }
 
 export function isBlack(pitch) {

@@ -17,6 +17,7 @@
       <select id="pieceSelect" title="Your pieces (my-pieces/ folder), demo pieces, and files you opened"></select>
       <button id="openBtn" type="button" title="Open a .mid file (or drop one on the page)">Open MIDI…</button>
       <button id="partsBtn" type="button" title="Which part is the right hand, which is the left">Hands…</button>
+      <button id="pdfBtn" type="button" title="Open the original sheet music (PDF) at the page of the current bar" hidden>PDF</button>
       <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
     </div>
 
@@ -131,7 +132,6 @@
 
   <section id="sheetPanel" class="sheet" aria-label="Sheet music">
     <canvas id="sheet"></canvas>
-    <button id="pdfBtn" type="button" class="small pdf-btn" title="Open the original sheet music (PDF) at this bar's page" hidden>PDF</button>
   </section>
 
   <main class="stage" id="stage">

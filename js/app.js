@@ -1540,17 +1540,42 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+/**
+ * Link options, to share a practice setup or open the app in a given state:
+ *   ?piece=demo-ode-to-joy&from=9&to=12&hands=RL&mode=wait&tempo=70
+ * plus &nomidi (do not ask for MIDI access, e.g. for screenshots).
+ */
+function linkOptions() {
+  const q = new URLSearchParams((globalThis.location && globalThis.location.search) || '');
+  const o = {};
+  if (q.get('hands') && ['R', 'L', 'RL'].includes(q.get('hands').toUpperCase())) o.hands = q.get('hands').toUpperCase();
+  if (q.get('mode') && ['wait', 'play'].includes(q.get('mode'))) o.mode = q.get('mode');
+  if (q.get('tempo') && Number(q.get('tempo')) >= 30) o.tempo = clamp(Math.round(Number(q.get('tempo')) / 5) * 5, 30, 100);
+  return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, nomidi: q.has('nomidi') };
+}
+
 async function start() {
+  const link = linkOptions();
+  Object.assign(settings, link.settings);
   $('versionBtn').textContent = 'v' + VERSION;
   if (settings.seenVersion !== VERSION) $('versionBtn').classList.add('new');
   resize();
   sound.setVolume(settings.volume / 100);
   syncControls();
-  renderMidiStatus();
-  midi.init(settings.device);
+  renderOutputs(); // 'Computer speakers' is always there; MIDI outputs are added when access is granted
+  if (link.nomidi) {
+    $('midiStatus').textContent = 'MIDI off';
+    $('midiStatus').className = 'pill';
+    $('deviceSelect').replaceChildren(new Option('MIDI off', ''));
+  } else {
+    renderMidiStatus();
+    midi.init(settings.device);
+  }
   await refreshLibrary();
   migrateMovedPiece();
-  const first = library.find((p) => p.id === settings.piece) || library[0];
+  const wanted = link.piece && library.find((p) => p.name.toLowerCase() === link.piece.toLowerCase());
+  if (wanted && (link.from || link.to)) store.set('pp.piece.' + wanted.id, { ...store.get('pp.piece.' + wanted.id, {}), from: link.from || 1, to: link.to || link.from });
+  const first = wanted || library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
   else showMessage('No pieces yet', 'Put .mid files in the my-pieces/ folder, or click Open MIDI…');
   requestAnimationFrame(frame);

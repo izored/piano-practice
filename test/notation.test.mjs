@@ -14,9 +14,13 @@ test('durations split into standard values, at the beat when they start off it',
   assert.deepEqual(splitDuration(0, 20, 8).map((p) => p.duration + '.'.repeat(p.dots)), ['h', '8']);
 });
 
-test('pitch spelling follows the key signature', () => {
+test('pitch spelling follows the key signature and the usual chromatic spellings', () => {
   assert.equal(vexKey(70, true), 'bb/4');
-  assert.equal(vexKey(70, false), 'a#/4');
+  assert.equal(vexKey(70, 2), 'a#/4', 'D major: A# (#5)');
+  assert.equal(vexKey(70, 0), 'bb/4', 'C major: Bb (b7)');
+  assert.equal(vexKey(73, -1), 'c#/5', 'F major / D minor: C# (leading tone)');
+  assert.equal(vexKey(63, -1), 'eb/4', 'F major: Eb (b7)');
+  assert.equal(vexKey(66, 1), 'f#/4');
   assert.equal(vexKey(60, false), 'c/4');
   assert.equal(keySpec({ sharpsFlats: -1 }), 'F');
   assert.equal(keySpec({ sharpsFlats: 2 }), 'D');
@@ -49,6 +53,7 @@ test('La La Land x Up: ties across bars, rests, treble-clef left hand', { skip: 
   const p = loadPiece(readFileSync(LALA), { name: 'lala' });
   const n = buildNotation(p, 15, 18);
   assert.equal(n.clefs.L, 'treble', 'the left hand plays in the treble clef here');
+  assert.equal(n.bars[0].clefs.L, 'treble');
   const lh15 = n.bars[0].staves.L, lh16 = n.bars[1].staves.L;
   assert.ok(lh15[0].pieces.at(-1).tieToNext, 'bar 15 chord tied into bar 16');
   assert.ok(lh16[0].tiedFromPrev);
@@ -58,4 +63,29 @@ test('La La Land x Up: ties across bars, rests, treble-clef left hand', { skip: 
       assert.equal(total, 24, `bar ${b.number} ${hand} adds up to 3/4`);
     }
   }
+});
+
+test('humanised MIDI: slightly short and early notes still read as plain quarters', () => {
+  const ppq = 480;
+  // a bar of 4/4 quarters played at 90% length, the third one 20 ticks early
+  const notes = [0, 480, 940, 1440].map((t, i) => ({ id: i, hand: 'R', pitch: 72, startTick: t, endTick: t + 430, velocity: 70 }));
+  const piece = { ppq, key: { sharpsFlats: 0 }, preferFlats: 0, notes, bars: [{ index: 0, number: 1, startTick: 0, endTick: 1920, numerator: 4, denominator: 4, beatTicks: 480 }, { index: 1, number: 2, startTick: 1920, endTick: 3840, numerator: 4, denominator: 4, beatTicks: 480 }] };
+  for (const n of notes) n.bar = 0;
+  const ev = buildNotation(piece, 1, 1).bars[0].staves.R;
+  assert.deepEqual(ev.map((e) => (e.rest ? 'r' : '') + e.pieces.map((p) => p.duration + '.'.repeat(p.dots)).join('~')), ['q', 'q', 'q', 'q']);
+});
+
+test('6/8: four eighths from the downbeat are split at the dotted-quarter beat', () => {
+  assert.deepEqual(splitDuration(0, 16, 12).map((p) => p.duration + '.'.repeat(p.dots)), ['q.', '8']);
+});
+
+test('a note held from before the line is carried into its first bar', () => {
+  const ppq = 480;
+  const notes = [{ id: 0, hand: 'L', pitch: 48, startTick: 0, endTick: 3 * 1920, velocity: 60, bar: 0 }];
+  const bars = [0, 1, 2].map((i) => ({ index: i, number: i + 1, startTick: i * 1920, endTick: (i + 1) * 1920, numerator: 4, denominator: 4, beatTicks: 480 }));
+  const piece = { ppq, key: { sharpsFlats: 0 }, preferFlats: 0, notes, bars };
+  const ev = buildNotation(piece, 3, 3).bars[0].staves.L;
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].rest, false);
+  assert.ok(ev[0].tiedFromPrev);
 });

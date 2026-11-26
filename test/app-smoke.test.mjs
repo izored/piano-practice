@@ -73,6 +73,7 @@ const storage = new Map();
 
 globalThis.window = globalThis;
 globalThis.isSecureContext = true;
+globalThis.location = { search: '?hands=R&mode=wait', protocol: 'http:' };
 globalThis.devicePixelRatio = 1;
 globalThis.addEventListener = (type, fn) => (winListeners[type] ||= []).push(fn);
 globalThis.document = {

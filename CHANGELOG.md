@@ -18,6 +18,7 @@ All notable changes to Piano Practice are listed here. The format follows
 - **Sheet music**: notation drawn from the piece for any MIDI file, with the current bar highlighted and the notes to play coloured by hand. A **PDF** button opens the original sheet at the right page when one sits next to the piece.
 - Public-domain demo pieces: *Ode to Joy* (Beethoven) and a five-finger warm-up.
 - In-app **Guide** and **What's new**, a user guide in `docs/GUIDE.md`, and a hosted version on GitHub Pages.
+- Links that open the app on a piece, bars, hands, mode and tempo, to share a practice setup (for example `?piece=demo-ode-to-joy&from=9&to=12&hands=RL`).
 
 ### Changed
 

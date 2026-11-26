@@ -232,3 +232,14 @@ button.version.new { color: #0b0d11; background: var(--ok); border-color: var(--
 .doc pre { background: #0c0e12; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 .doc blockquote { margin: 8px 0; padding: 6px 14px; background: var(--panel-2); border-radius: 8px; color: var(--muted); }
 .doc img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+
+/* short screens (laptops): keep room for the falling notes */
+@media (max-height: 860px) {
+  .topbar, .controls { padding-top: 6px; padding-bottom: 6px; gap: 6px 16px; }
+  button, select, input[type="number"] { min-height: 32px; padding: 4px 10px; }
+  .status { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
+  .bar-readout { font-size: 19px; }
+  .next-notes { font-size: 17px; }
+  .sheet { height: clamp(140px, 21vh, 200px); margin-bottom: 6px; }
+  .keys { height: clamp(120px, 19vh, 220px); }
+}

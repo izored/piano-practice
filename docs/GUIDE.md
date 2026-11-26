@@ -108,7 +108,7 @@ Every bar you finish is saved for each piece and hand, in this browser only.
 ## Sheet music
 
 The sheet shows a line of bars around the bar you are in. It is drawn from the piece's MIDI data, so it works for any
-piece, but it is a **simplified transcription**: one voice per hand, notes quantised to 32nds, no fingering or dynamics.
+piece, but it is a **simplified transcription**: one voice per hand (a note held under moving notes of the same hand is shortened), notes quantised to 32nds, no triplets, fingering or dynamics.
 Untick *Sheet* to get more room for the falling notes.
 
 If a PDF with the same name sits next to the piece (for example `my-pieces/song.mid` and `my-pieces/song.pdf`),
@@ -128,6 +128,16 @@ Where to get MIDI files: in MuseScore, *File → Export → MIDI*. From a PDF yo
 first, for example with MuseScore's PDF import. Check the result against the PDF: optical recognition makes mistakes.
 
 To see what the app makes of a file: `npm run inspect -- my-pieces/song.mid --bars`
+
+## Share a practice setup
+
+Add options to the app's address to open it on a piece, bars, hands, mode and tempo:
+
+```
+https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hands=RL&mode=wait&tempo=70
+```
+
+`piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`.
 
 ## Keyboard shortcuts
 
