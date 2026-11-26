@@ -1,0 +1,14 @@
+{
+  "name": "piano-practice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Web MIDI piano practice app: wait mode, falling notes, hands and bar loops for any MIDI file.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/",
+    "inspect": "node tools/inspect.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
