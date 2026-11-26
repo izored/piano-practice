@@ -157,7 +157,8 @@ export class WaitEngine {
     if (!s) return;
     if (skipped) this.stats.skipped++;
     else this.stats.hits++;
-    const result = { step: s, wrong: this.stepWrong, skipped, waitedMs: this.stepStartedAt == null ? 0 : now - this.stepStartedAt };
+    const jump = Math.max(0, s.tick - this.clock); // played ahead of the cursor: it jumps to you
+    const result = { step: s, wrong: this.stepWrong, skipped, jump, waitedMs: this.stepStartedAt == null ? 0 : now - this.stepStartedAt };
     if (this.clock < s.tick) this.clock = s.tick;
     this.index++;
     this.activate();

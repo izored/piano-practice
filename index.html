@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Piano Practice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f1115'/%3E%3Crect x='2' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='6.5' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='11' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='4.2' y='3' width='2' height='6' fill='%234ea8ff'/%3E%3Crect x='8.8' y='3' width='2' height='6' fill='%23ffb547'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Piano Practice</div>
+
+    <div class="group piece-group">
+      <label for="pieceSelect" class="sr">Piece</label>
+      <select id="pieceSelect" title="Pieces from the pieces/ folder and files you opened"></select>
+      <button id="openBtn" type="button" title="Open a .mid file (or drop one on the page)">Open MIDI…</button>
+      <button id="partsBtn" type="button" title="Which part is the right hand, which is the left">Hands…</button>
+      <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+    </div>
+
+    <div class="group device-group">
+      <span id="midiStatus" class="pill" role="status">Not connected</span>
+      <label for="deviceSelect" class="sr">MIDI input</label>
+      <select id="deviceSelect" title="MIDI input device"></select>
+      <button id="retryBtn" type="button">Retry</button>
+      <button id="helpBtn" type="button" title="Piano not showing up?">Help</button>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Practice controls">
+    <div class="group">
+      <span class="label">Hands</span>
+      <div class="seg" role="group" aria-label="Hands">
+        <button type="button" data-hands="R" class="hand-r">Right</button>
+        <button type="button" data-hands="L" class="hand-l">Left</button>
+        <button type="button" data-hands="RL" class="hand-b">Both</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="label">Bars</span>
+      <input id="fromBar" type="number" min="1" value="1" aria-label="From bar">
+      <span class="muted">to</span>
+      <input id="toBar" type="number" min="1" value="1" aria-label="To bar">
+      <button id="allBarsBtn" type="button" title="Whole piece">All</button>
+      <label class="check"><input id="loopChk" type="checkbox" checked> Loop</label>
+    </div>
+
+    <div class="group tempo-group">
+      <span class="label">Tempo</span>
+      <input id="tempo" type="range" min="30" max="100" step="5" value="60" aria-label="Tempo percent">
+      <span id="tempoLabel" class="value">60%</span>
+    </div>
+
+    <div class="group">
+      <button id="backBtn" type="button" title="Previous note (←)">◀ Back</button>
+      <button id="restartBtn" type="button" title="Restart range (R)">Restart</button>
+      <button id="skipBtn" type="button" title="Skip this note (→)">Skip ▶</button>
+    </div>
+
+    <div class="group">
+      <span class="label">Look ahead</span>
+      <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">
+      <label class="check" title="Show only the keys this piece uses, so they are bigger"><input id="fitChk" type="checkbox"> Zoom keys</label>
+      <label class="check" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
+      <label class="check"><input id="namesChk" type="checkbox" checked> Names</label>
+    </div>
+  </section>
+
+  <section class="status" aria-live="polite">
+    <div class="bar-readout"><span class="muted">Bar</span> <span id="barNow">–</span><span class="muted"> / <span id="barTotal">–</span></span></div>
+    <div id="nextNotes" class="next-notes">Loading…</div>
+    <div id="progress" class="progress muted"></div>
+  </section>
+
+  <main class="stage" id="stage">
+    <canvas id="waterfall"></canvas>
+    <div id="dropHint" class="drop-hint" hidden>Drop a .mid file to open it</div>
+    <div id="message" class="message" hidden></div>
+  </main>
+
+  <footer class="keys">
+    <canvas id="keyboard" title="Click keys to test without a piano"></canvas>
+  </footer>
+
+  <dialog id="helpDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Piano not showing up?</h2>
+      <p id="helpStatus" class="help-status"></p>
+      <ol class="help-list">
+        <li><b>Use Chrome or Edge</b> and open the app at <code>http://localhost:8765</code> (not as a file). Web MIDI only works there.</li>
+        <li><b>Allow MIDI.</b> Chrome asks “wants to control and reprogram your MIDI devices”. If you blocked it: click the icon left of the address bar → Site settings → <i>MIDI device control</i> → Allow, then reload.</li>
+        <li><b>USB cable</b> is the most reliable. Plug the piano's <i>USB to Host</i> port (square USB-B or USB-C) into the computer, switch the piano on, then click <b>Retry</b>. Most pianos need no driver; some Roland, Yamaha and Kawai models want the maker's USB-MIDI driver. In Windows Device Manager the piano should appear under <i>Sound, video and game controllers</i> or <i>Software components</i>.</li>
+        <li><b>Another app may have the port.</b> On Windows, a MIDI port can often be used by only one program. Close Studio Pro, other DAWs, piano apps (Piano Companion, Smart Pianist…) and other browser tabs using MIDI, then click <b>Retry</b>.</li>
+        <li><b>Bluetooth MIDI</b> often does not show up in Chrome on Windows. Use the cable if you can. Otherwise install the maker's Bluetooth MIDI driver, or a bridge app that exposes Bluetooth MIDI as a normal port.</li>
+        <li><b>Still nothing?</b> Unplug and replug the cable, restart Chrome completely (all windows), then reload.</li>
+      </ol>
+      <h3>Detected inputs</h3>
+      <pre id="deviceList" class="mono">–</pre>
+      <h3>Last messages from the piano</h3>
+      <p class="muted">Press a key: lines should appear here. If they do, the connection works.</p>
+      <pre id="monitorLog" class="mono">–</pre>
+      <div class="dialog-actions"><button type="button" id="helpRetry">Retry connection</button><button value="close">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="partsDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Hands for this piece</h2>
+      <p class="muted">Pick which part of the MIDI file is played by which hand. This is saved per piece.</p>
+      <table class="parts">
+        <thead><tr><th>Part</th><th>Notes</th><th>Range</th><th>Hand</th></tr></thead>
+        <tbody id="partsBody"></tbody>
+      </table>
+      <p id="splitRow" class="split-row"><label>Split point: notes from <select id="splitSelect"></select> upward are right hand</label></p>
+      <p id="importedRow" hidden><button type="button" id="forgetBtn">Remove this imported piece from the list</button></p>
+      <div class="dialog-actions"><button value="cancel">Cancel</button><button type="button" id="partsApply" class="primary">Apply</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    if (location.protocol === 'file:') {
+      const m = document.getElementById('message');
+      m.hidden = false;
+      m.textContent = 'This page cannot run as a file. Start the server with "npm start" and open http://localhost:8765 in Chrome.';
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

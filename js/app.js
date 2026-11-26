@@ -1,0 +1,580 @@
+import { loadPiece, noteName, barIndexAt, RIGHT, LEFT, OFF, SPLIT } from './piece.js';
+import { WaitEngine } from './wait-mode.js';
+import { MidiInput } from './midi-input.js';
+import { KeyLayout, drawKeyboard } from './keyboard.js';
+import { drawWaterfall } from './waterfall.js';
+import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
+
+const $ = (id) => document.getElementById(id);
+const DEFAULTS = { hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2, device: null, piece: null };
+const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
+const saveSettings = () => store.set('pp.settings', settings);
+
+let library = [];
+let entry = null;
+let bytes = null;
+let piece = null;
+let engine = null;
+let pieceCfg = {};
+let snapOffset = 0; // smooths the jump when you play ahead of the cursor
+const held = new Set();
+const flashes = new Map();
+const layout = new KeyLayout();
+const midi = new MidiInput();
+
+// ---------- canvases ----------
+
+const wfCanvas = $('waterfall');
+const kbCanvas = $('keyboard');
+const wfCtx = wfCanvas.getContext('2d');
+const kbCtx = kbCanvas.getContext('2d');
+let wfSize = { w: 0, h: 0 };
+let kbSize = { w: 0, h: 0 };
+
+function fitCanvas(canvas, ctx) {
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(r.width * dpr));
+  canvas.height = Math.max(1, Math.round(r.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: r.width, h: r.height };
+}
+
+function resize() {
+  wfSize = fitCanvas(wfCanvas, wfCtx);
+  kbSize = fitCanvas(kbCanvas, kbCtx);
+  layout.resize(kbSize.w);
+}
+new ResizeObserver(resize).observe(document.body);
+
+// ---------- pieces ----------
+
+async function refreshLibrary(selectId) {
+  library = await listPieces();
+  const sel = $('pieceSelect');
+  sel.innerHTML = '';
+  const groups = [
+    ['pieces/ folder', library.filter((p) => p.source === 'folder')],
+    ['Opened in this browser', library.filter((p) => p.source !== 'folder')],
+  ];
+  for (const [label, items] of groups) {
+    if (!items.length) continue;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const p of items) g.append(new Option(p.name, p.id));
+    sel.append(g);
+  }
+  if (!library.length) sel.append(new Option('No pieces: open a .mid file', ''));
+  if (selectId) sel.value = selectId;
+}
+
+async function openEntry(e) {
+  try {
+    setPiece(e, await loadBytes(e));
+  } catch (err) {
+    showMessage(`Could not open ${e.name}`, err.message);
+  }
+}
+
+function setPiece(e, data) {
+  const cfg = store.get('pp.piece.' + e.id, {});
+  const p = loadPiece(data, { name: e.name, handMap: cfg.handMap, splitPitch: cfg.splitPitch ?? 60 });
+  entry = e;
+  bytes = data;
+  pieceCfg = cfg;
+  piece = p;
+  settings.piece = e.id;
+  saveSettings();
+  $('pieceSelect').value = e.id;
+  document.title = `${e.name} · Piano Practice`;
+
+  engine = new WaitEngine(piece);
+  engine.on('wrong', ({ pitch }) => flashes.set(pitch, performance.now()));
+  engine.on('step', (r) => (snapOffset += r.jump));
+  engine.on('loop', () => (snapOffset = 0));
+  engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
+
+  const n = piece.bars.length;
+  $('fromBar').max = $('toBar').max = n;
+  $('barTotal').textContent = n;
+  const from = clamp(cfg.from ?? 1, 1, n);
+  $('fromBar').value = from;
+  $('toBar').value = clamp(cfg.to ?? n, from, n);
+  applyKeyRange();
+  configure();
+}
+
+function savePieceCfg() {
+  if (entry) store.set('pp.piece.' + entry.id, pieceCfg);
+}
+
+async function importFile(file) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const name = file.name.replace(/\.(mid|midi)$/i, '');
+  try {
+    loadPiece(data, { name }); // validate before keeping it
+  } catch (err) {
+    showMessage(`${file.name} is not a MIDI file this app can read`, err.message);
+    return;
+  }
+  let e = saveImported(name, data);
+  if (!e) {
+    e = { id: 'session:' + name, name, source: 'session' };
+    showMessage('Opened for this session only', 'Browser storage is full. To keep it, copy the file into the pieces/ folder.');
+  }
+  await refreshLibrary();
+  if (e.source === 'session') $('pieceSelect').append(new Option(name + ' (this session)', e.id));
+  setPiece(e, data);
+}
+
+// ---------- practice ----------
+
+function handsSet() {
+  return new Set(settings.hands.split(''));
+}
+
+function configure() {
+  if (!engine) return;
+  const n = piece.bars.length;
+  let from = clamp(parseInt($('fromBar').value, 10) || 1, 1, n);
+  let to = clamp(parseInt($('toBar').value, 10) || n, 1, n);
+  if (to < from) [from, to] = [to, from];
+  $('fromBar').value = from;
+  $('toBar').value = to;
+  pieceCfg.from = from;
+  pieceCfg.to = to;
+  savePieceCfg();
+  engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
+  snapOffset = 0;
+  hideMessage();
+  if (!engine.steps.length) {
+    const who = settings.hands === 'R' ? 'right hand' : settings.hands === 'L' ? 'left hand' : 'either hand';
+    showMessage(`No notes for the ${who} in bars ${from}–${to}`, 'Pick another bar range or hand.');
+  }
+  syncControls();
+}
+
+function applyKeyRange() {
+  if (settings.fit && piece && piece.notes.length) {
+    let lo = 127, hi = 0;
+    for (const n of piece.notes) (lo = Math.min(lo, n.pitch)), (hi = Math.max(hi, n.pitch));
+    layout.setRange(lo - (lo % 12), hi + (12 - (hi % 12)));
+  } else {
+    layout.setRange(21, 108);
+  }
+  layout.resize(kbSize.w || kbCanvas.getBoundingClientRect().width);
+}
+
+function noteOn(pitch) {
+  held.add(pitch);
+  if (engine) engine.noteOn(pitch);
+}
+
+function noteOff(pitch) {
+  held.delete(pitch);
+  if (engine) engine.noteOff(pitch);
+}
+
+function allOff() {
+  held.clear();
+  if (engine) engine.allOff();
+}
+
+// ---------- drawing ----------
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (engine) {
+    engine.update(dt, now);
+    snapOffset *= Math.exp(-dt * 12);
+    if (snapOffset < 1) snapOffset = 0;
+  }
+  draw(now);
+  updateStatus();
+  requestAnimationFrame(frame);
+}
+
+function draw(now) {
+  if (!piece || !engine) {
+    drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, now });
+    return;
+  }
+  const clock = engine.clock - snapOffset;
+  const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))];
+  const barTicks = bar.endTick - bar.startTick;
+  const pxPerTick = (wfSize.h * 0.94) / (settings.lookahead * barTicks);
+  const step = engine.step;
+  drawWaterfall(wfCtx, wfSize.w, wfSize.h, {
+    piece,
+    layout,
+    clock,
+    pxPerTick,
+    hands: handsSet(),
+    rangeStart: engine.rangeStart,
+    rangeEnd: engine.rangeEnd,
+    step,
+    doneBefore: step ? step.tick : engine.rangeEnd,
+    names: settings.names,
+    loop: settings.loop,
+  });
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, {
+    targets: step ? step.handOf : new Map(),
+    good: engine.fresh,
+    wrong: engine.wrongHeld,
+    held,
+    flashes,
+    preferFlats: piece.preferFlats,
+    now,
+  });
+}
+
+let lastStatus = '';
+function updateStatus() {
+  if (!engine) return;
+  const clock = Math.max(0, engine.clock - snapOffset);
+  const barNo = piece.bars[barIndexAt(piece.bars, clock)].number;
+  const step = engine.step;
+  let next = '';
+  if (step) {
+    const parts = [];
+    for (const [hand, cls, label] of [[RIGHT, 'r', 'RH'], [LEFT, 'l', 'LH']]) {
+      const ps = [...step.handOf].filter(([, h]) => h === hand || h === 'B').map(([p]) => p).sort((a, b) => a - b);
+      if (!ps.length) continue;
+      const names = ps.map((p) => `<span class="${engine.fresh.has(p) ? 'good' : cls}">${noteName(p, piece.preferFlats)}</span>`).join(' ');
+      parts.push(`<span class="muted">${label}</span> ${names}`);
+    }
+    next = parts.join('<span class="muted"> · </span>');
+    if (engine.waiting && engine.wrongHeld.size && settings.strict) next += ' <span class="muted">(release the red key)</span>';
+  } else if (engine.steps.length) {
+    next = settings.loop ? '<span class="muted">Range done, looping…</span>' : '<span class="muted">Range done</span>';
+  }
+  const s = engine.stats;
+  const progress = engine.steps.length
+    ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · wrong keys ${s.wrong}${s.skipped ? ` · skipped ${s.skipped}` : ''}${settings.loop ? ` · loop ${engine.loopCount + 1}` : ''}`
+    : '';
+  const key = barNo + '|' + next + '|' + progress;
+  if (key === lastStatus) return;
+  lastStatus = key;
+  $('barNow').textContent = barNo;
+  $('nextNotes').innerHTML = next || '&nbsp;';
+  $('progress').textContent = progress;
+}
+
+function showMessage(title, detail = '') {
+  const m = $('message');
+  m.innerHTML = '';
+  m.append(title);
+  if (detail) {
+    const s = document.createElement('small');
+    s.textContent = detail;
+    m.append(s);
+  }
+  m.hidden = false;
+}
+
+function hideMessage() {
+  $('message').hidden = true;
+}
+
+// ---------- controls ----------
+
+function syncControls() {
+  for (const b of document.querySelectorAll('[data-hands]')) b.setAttribute('aria-pressed', String(b.dataset.hands === settings.hands));
+  $('tempo').value = settings.tempo;
+  const bpm = piece ? Math.round((piece.tempoMap.mainBpm(piece.endTick) * settings.tempo) / 100) : null;
+  $('tempoLabel').textContent = `${settings.tempo}%` + (bpm ? ` · ${bpm} BPM` : '');
+  $('loopChk').checked = settings.loop;
+  $('strictChk').checked = settings.strict;
+  $('namesChk').checked = settings.names;
+  $('fitChk').checked = settings.fit;
+  $('lookahead').value = settings.lookahead;
+}
+
+function setHands(h) {
+  settings.hands = h;
+  saveSettings();
+  configure();
+}
+
+function setTempo(pct) {
+  settings.tempo = clamp(pct, 30, 100);
+  saveSettings();
+  if (engine) engine.setTempo(settings.tempo / 100);
+  syncControls();
+}
+
+for (const b of document.querySelectorAll('[data-hands]')) b.addEventListener('click', () => setHands(b.dataset.hands));
+$('fromBar').addEventListener('change', configure);
+$('toBar').addEventListener('change', configure);
+$('allBarsBtn').addEventListener('click', () => {
+  if (!piece) return;
+  $('fromBar').value = 1;
+  $('toBar').value = piece.bars.length;
+  configure();
+});
+$('loopChk').addEventListener('change', (e) => {
+  settings.loop = e.target.checked;
+  saveSettings();
+  if (engine) {
+    engine.setLoop(settings.loop);
+    if (settings.loop) hideMessage();
+  }
+});
+$('tempo').addEventListener('input', (e) => setTempo(Number(e.target.value)));
+$('lookahead').addEventListener('input', (e) => {
+  settings.lookahead = Number(e.target.value);
+  saveSettings();
+});
+$('fitChk').addEventListener('change', (e) => {
+  settings.fit = e.target.checked;
+  saveSettings();
+  applyKeyRange();
+});
+$('strictChk').addEventListener('change', (e) => {
+  settings.strict = e.target.checked;
+  saveSettings();
+  if (engine) engine.options.strict = settings.strict;
+});
+$('namesChk').addEventListener('change', (e) => {
+  settings.names = e.target.checked;
+  saveSettings();
+});
+$('restartBtn').addEventListener('click', restart);
+$('backBtn').addEventListener('click', () => {
+  if (!engine) return;
+  engine.back();
+  snapOffset = 0;
+  hideMessage();
+});
+$('skipBtn').addEventListener('click', () => engine && engine.skip());
+
+function restart() {
+  if (!engine) return;
+  engine.loopCount = 0;
+  engine.restart();
+  snapOffset = 0;
+  if (engine.steps.length) hideMessage();
+}
+
+window.addEventListener('keydown', (e) => {
+  const t = e.target;
+  const k = e.key;
+  if (e.ctrlKey || e.metaKey || e.altKey || t.closest('dialog')) return;
+  if (t.matches('input[type="number"], input[type="text"], select, textarea')) return;
+  if (t.matches('input[type="range"]') && k.startsWith('Arrow')) return;
+  if (k === 'r' || k === 'R') restart();
+  else if (k === 'ArrowLeft') $('backBtn').click();
+  else if (k === 'ArrowRight') $('skipBtn').click();
+  else if (k === '1') setHands('R');
+  else if (k === '2') setHands('L');
+  else if (k === '3') setHands('RL');
+  else if (k === 'l' || k === 'L') $('loopChk').click();
+  else if (k === '[' || k === '-') setTempo(settings.tempo - 5);
+  else if (k === ']' || k === '+' || k === '=') setTempo(settings.tempo + 5);
+  else return;
+  e.preventDefault();
+});
+
+// piece picker, open, drop
+$('pieceSelect').addEventListener('change', (e) => {
+  const item = library.find((p) => p.id === e.target.value);
+  if (item) openEntry(item);
+});
+$('openBtn').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (f) importFile(f);
+  e.target.value = '';
+});
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => {
+  if (![...e.dataTransfer.types].includes('Files')) return;
+  dragDepth++;
+  $('dropHint').hidden = false;
+});
+window.addEventListener('dragleave', () => {
+  if (--dragDepth <= 0) (dragDepth = 0), ($('dropHint').hidden = true);
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $('dropHint').hidden = true;
+  const f = e.dataTransfer.files[0];
+  if (f) importFile(f);
+});
+
+// on-screen keys: click to test without a piano
+let mouseNote = null;
+kbCanvas.addEventListener('pointerdown', (e) => {
+  const r = kbCanvas.getBoundingClientRect();
+  const p = layout.hit(e.clientX - r.left, e.clientY - r.top - 6, r.height - 6);
+  if (p == null) return;
+  kbCanvas.setPointerCapture(e.pointerId);
+  mouseNote = p;
+  noteOn(p);
+});
+kbCanvas.addEventListener('pointermove', (e) => {
+  if (mouseNote == null) return;
+  const r = kbCanvas.getBoundingClientRect();
+  const p = layout.hit(e.clientX - r.left, e.clientY - r.top - 6, r.height - 6);
+  if (p != null && p !== mouseNote) {
+    noteOff(mouseNote);
+    mouseNote = p;
+    noteOn(p);
+  }
+});
+const mouseUp = () => {
+  if (mouseNote != null) noteOff(mouseNote);
+  mouseNote = null;
+};
+kbCanvas.addEventListener('pointerup', mouseUp);
+kbCanvas.addEventListener('pointercancel', mouseUp);
+
+// ---------- hands dialog ----------
+
+const HAND_LABELS = { [RIGHT]: 'Right hand', [LEFT]: 'Left hand', [SPLIT]: 'Split by pitch', [OFF]: 'Ignore' };
+
+$('partsBtn').addEventListener('click', () => {
+  if (!piece) return;
+  const body = $('partsBody');
+  body.innerHTML = '';
+  for (const part of piece.parts) {
+    const tr = document.createElement('tr');
+    const sel = document.createElement('select');
+    sel.dataset.part = part.id;
+    for (const [v, label] of Object.entries(HAND_LABELS)) sel.append(new Option(label, v));
+    sel.value = piece.handMap[part.id];
+    sel.addEventListener('change', updateSplitRow);
+    tr.innerHTML = `<td></td><td>${part.count}</td><td>${noteName(part.min, piece.preferFlats)}–${noteName(part.max, piece.preferFlats)}</td><td></td>`;
+    tr.cells[0].textContent = part.label + (part.drums ? ' (drums)' : '');
+    tr.cells[3].append(sel);
+    body.append(tr);
+  }
+  const split = $('splitSelect');
+  split.innerHTML = '';
+  for (let p = 36; p <= 84; p++) split.append(new Option(noteName(p, piece.preferFlats) + (p === 60 ? ' (middle C)' : ''), p));
+  split.value = piece.splitPitch;
+  $('importedRow').hidden = entry.source !== 'imported';
+  updateSplitRow();
+  $('partsDialog').showModal();
+});
+
+function updateSplitRow() {
+  const anySplit = [...$('partsBody').querySelectorAll('select')].some((s) => s.value === SPLIT);
+  $('splitRow').hidden = !anySplit;
+}
+
+$('partsApply').addEventListener('click', () => {
+  const map = {};
+  for (const s of $('partsBody').querySelectorAll('select')) map[s.dataset.part] = s.value;
+  pieceCfg.handMap = map;
+  pieceCfg.splitPitch = Number($('splitSelect').value);
+  savePieceCfg();
+  $('partsDialog').close();
+  setPiece(entry, bytes);
+});
+
+$('forgetBtn').addEventListener('click', async () => {
+  removeImported(entry.name);
+  store.set('pp.piece.' + entry.id, {});
+  $('partsDialog').close();
+  await refreshLibrary();
+  if (library.length) openEntry(library[0]);
+});
+
+// ---------- MIDI ----------
+
+const STATUS_TEXT = {
+  idle: ['Starting MIDI…', 'wait'],
+  requesting: ['Waiting for MIDI permission…', 'wait'],
+  unsupported: ['No Web MIDI: use Chrome', 'bad'],
+  insecure: ['Open via http://localhost', 'bad'],
+  denied: ['MIDI blocked: see Help', 'bad'],
+  'no-devices': ['No MIDI device found', 'bad'],
+  disconnected: ['Piano disconnected', 'bad'],
+  busy: ['Port in use: see Help', 'bad'],
+  connected: ['Connected', 'ok'],
+};
+
+const HELP_TEXT = {
+  idle: 'Starting…',
+  requesting: 'Chrome should be asking for permission to use MIDI devices. Click Allow.',
+  unsupported: 'This browser has no Web MIDI. Open the app in Chrome or Edge.',
+  insecure: 'Web MIDI only works on http://localhost or https. Start the server (npm start) and open http://localhost:8765.',
+  denied: 'MIDI permission was refused. Allow it in site settings (icon left of the address bar), then reload the page.',
+  'no-devices': 'Chrome has MIDI access but sees no input devices. Check the cable, that the piano is on, and the steps below.',
+  disconnected: 'The piano was connected but has gone away. Check the cable and power; it reconnects automatically.',
+  busy: 'Chrome sees the piano but could not open it. Another program probably has the port: close it and click Retry.',
+  connected: 'Connected. Press a key on the piano: it should appear below and light up on screen.',
+};
+
+function renderMidiStatus() {
+  const [text, cls] = STATUS_TEXT[midi.status] || [midi.status, 'wait'];
+  const pill = $('midiStatus');
+  pill.textContent = midi.status === 'connected' ? `Connected: ${midi.selectedName}` : midi.status === 'disconnected' && midi.preferredName ? `Disconnected: ${midi.preferredName}` : text;
+  pill.className = 'pill ' + cls;
+  $('retryBtn').hidden = midi.status === 'connected';
+  $('helpStatus').textContent = (HELP_TEXT[midi.status] || '') + (midi.error ? `\n${midi.error}` : '');
+  renderDevices();
+}
+
+function renderDevices() {
+  const sel = $('deviceSelect');
+  const inputs = midi.inputs.filter((i) => i.state === 'connected');
+  sel.innerHTML = '';
+  if (!inputs.length) sel.append(new Option('No inputs', ''));
+  for (const i of inputs) sel.append(new Option(i.name, i.id));
+  if (inputs.length > 1) sel.append(new Option('All inputs', MidiInput.ALL));
+  if (midi.selectedId) sel.value = midi.selectedId;
+  sel.disabled = !inputs.length;
+  $('deviceList').textContent = midi.access
+    ? midi.inputs.map((i) => `${i.name}${i.manufacturer ? ` (${i.manufacturer})` : ''}  state=${i.state} port=${i.connection}`).join('\n') || 'No MIDI inputs visible to Chrome.'
+    : 'No MIDI access yet.';
+}
+
+midi.on('status', renderMidiStatus);
+midi.on('devices', renderDevices);
+midi.on('selected', ({ id, name }) => {
+  settings.device = id === MidiInput.ALL ? null : name;
+  saveSettings();
+});
+midi.on('noteon', ({ pitch }) => noteOn(pitch));
+midi.on('noteoff', ({ pitch }) => noteOff(pitch));
+midi.on('alloff', allOff);
+midi.on('message', () => {
+  if ($('helpDialog').open) $('monitorLog').textContent = midi.monitor.join('\n');
+});
+
+$('deviceSelect').addEventListener('change', (e) => {
+  if (e.target.value) midi.select(e.target.value);
+});
+$('retryBtn').addEventListener('click', () => midi.retry());
+$('helpRetry').addEventListener('click', () => midi.retry());
+$('helpBtn').addEventListener('click', () => {
+  $('monitorLog').textContent = midi.monitor.length ? midi.monitor.join('\n') : 'Nothing received yet.';
+  renderMidiStatus();
+  $('helpDialog').showModal();
+});
+
+// ---------- start ----------
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+async function start() {
+  resize();
+  syncControls();
+  renderMidiStatus();
+  midi.init(settings.device);
+  await refreshLibrary();
+  const first = library.find((p) => p.id === settings.piece) || library[0];
+  if (first) await openEntry(first);
+  else showMessage('No pieces yet', 'Put .mid files in the pieces/ folder, or click Open MIDI…');
+  requestAnimationFrame(frame);
+}
+
+start();
