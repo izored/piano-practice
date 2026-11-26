@@ -91,6 +91,13 @@
       <label class="check" id="accompLabel" title="While you practise one hand, the app plays the other one"><input id="accompChk" type="checkbox"> Other hand plays</label>
     </div>
 
+    <div class="group export-group">
+      <button id="recBtn" type="button" class="rec" title="Record what you play, pedal included. In play-along the take starts with the count-in so the bars line up in a DAW.">● Rec</button>
+      <button id="playTakeBtn" type="button" title="Play your take back on the Sound output (e.g. the piano)" disabled>▶ Take</button>
+      <button id="saveTakeBtn" type="button" title="Save your take as a MIDI file" disabled>⤓ Take .mid</button>
+      <button id="exportBarsBtn" type="button" title="Save the selected bars, both hands, as a MIDI file">⤓ Bars .mid</button>
+    </div>
+
     <div class="group">
       <span class="label">Look ahead</span>
       <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">

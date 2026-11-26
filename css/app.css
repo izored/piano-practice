@@ -207,3 +207,5 @@ button.small { min-height: 28px; padding: 2px 10px; font-size: 13px; }
 .bar-strip .cell { min-width: 0; }
 .bar-strip.dense { gap: 1px; }
 .bar-strip.dense .cell { border-radius: 1px; }
+button.rec.on { color: #ffd1d1; border-color: var(--bad); background: rgba(255, 95, 95, 0.14); }
+button:disabled { opacity: 0.45; cursor: default; }

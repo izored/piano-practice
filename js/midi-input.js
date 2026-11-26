@@ -174,6 +174,7 @@ export class MidiInput {
       text = `note off  ${d[1]}${hi === 0x90 ? ' (on, vel 0)' : ''} ch ${ch}`;
     } else if (hi === 0xb0) {
       if (d[1] === 64) this.emit('pedal', d[2] >= 64);
+      this.emit('cc', { controller: d[1], value: d[2], channel: ch, time: e.timeStamp });
       text = `control   ${d[1]} = ${d[2]} ch ${ch}`;
     } else {
       text = [...d].map((b) => b.toString(16).padStart(2, '0')).join(' ');

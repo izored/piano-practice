@@ -85,6 +85,13 @@ globalThis.Option = function Option(text, value) {
   return Object.assign(el(), { text, value });
 };
 globalThis.ResizeObserver = class { observe() {} };
+const downloads = [];
+const realCreate = document.createElement;
+document.createElement = (tag) => {
+  const e = realCreate(tag);
+  if (tag === 'a') e.click = () => downloads.push(e.download);
+  return e;
+};
 globalThis.requestAnimationFrame = (fn) => (rafCallback = fn);
 globalThis.localStorage = {
   getItem: (k) => (storage.has(k) ? storage.get(k) : null),
@@ -181,6 +188,27 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   byId('testSoundBtn').click();
   key('w'); // back to wait mode
   frames(5);
+  // record a few on-screen key presses, play the take back, save it and the bars
+  byId('recBtn').click();
+  for (let i = 0; i < 3; i++) {
+    kb.dispatch('pointerdown', { clientX: 400 + i * 40, clientY: 350, pointerId: 2 });
+    frames(10);
+    kb.dispatch('pointerup', { pointerId: 2 });
+    frames(10);
+  }
+  byId('recBtn').click();
+  assert.equal(byId('saveTakeBtn').disabled, false, 'take ready');
+  byId('playTakeBtn').click();
+  assert.equal(byId('playTakeBtn').textContent, '■ Stop take');
+  frames(120);
+  await new Promise((r) => setTimeout(r, 1600));
+  frames(2);
+  assert.equal(byId('playTakeBtn').textContent, '▶ Take', 'take finished');
+  byId('saveTakeBtn').click();
+  byId('exportBarsBtn').click();
+  assert.equal(downloads.length, 2);
+  assert.match(downloads[0], /take-\d{8}-\d{4}\.mid$/);
+  assert.match(downloads[1], /bars-1-\d+\.mid$/);
   // Listen: plays the phrase, shows it, then gives practice back at the same note
   const before = byId('progress').textContent;
   key('h');

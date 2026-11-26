@@ -7,6 +7,7 @@ import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
 import { Sound } from './sound.js';
 import { NotePlayer } from './player.js';
+import { exportBars, exportRecording, safeFileName } from './export.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
@@ -38,6 +39,9 @@ const midi = new MidiInput();
 const sound = new Sound();
 const accomp = new NotePlayer(sound); // the other hand, played by the app
 let listen = null; // a Listen playback in progress: { engine, player, from, to, then }
+let recording = null; // a take being recorded
+let take = null; // the last finished take
+let takePlay = null; // playing the take back: { t0, idx }
 
 // ---------- canvases ----------
 
@@ -155,6 +159,7 @@ const isPlay = () => settings.mode === 'play';
 function makeEngine() {
   if (!piece) return;
   stopListen();
+  stopTake();
   stopSound();
   if (isPlay()) {
     engine = new PlayAlongEngine(piece);
@@ -409,14 +414,16 @@ function applyKeyRange() {
   layout.resize(kbSize.w || kbCanvas.getBoundingClientRect().width);
 }
 
-function noteOn(pitch, time = performance.now()) {
+function noteOn(pitch, time = performance.now(), velocity = 64) {
   if (sound.isEcho(pitch, time)) return; // the piano repeating a note we sent it
   held.add(pitch);
-  if (engine && !listen) engine.noteOn(pitch, time);
+  record({ time, type: 'on', pitch, velocity });
+  if (engine && !listen && !takePlay) engine.noteOn(pitch, time);
 }
 
 function noteOff(pitch, time = performance.now()) {
   held.delete(pitch);
+  record({ time, type: 'off', pitch });
   if (engine) engine.noteOff(pitch, time);
 }
 
@@ -438,6 +445,7 @@ function togglePlay() {
     engine.latencyMs = latencyMs();
     beatsScheduled.clear();
     engine.start();
+    alignRecording();
   } else {
     engine.pause();
     stopSound();
@@ -578,6 +586,123 @@ function drawListen(now) {
   drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets: new Map(), good: new Set(), wrong: new Set(), held, flashes, sounding, preferFlats: piece.preferFlats, now });
 }
 
+// ---------- record what you play, export MIDI files ----------
+
+function record(ev) {
+  if (!recording) return;
+  if (recording.startMs == null) recording.startMs = ev.time; // free recording starts at your first key
+  recording.events.push(ev);
+}
+
+/** In play-along, time zero of the take is the start of the pass's count-in, so bars line up. */
+function alignRecording() {
+  if (!recording || !recording.aligned || !isPlay() || !engine) return;
+  const sinceCountIn = engine.realSec(engine.rangeStart - engine.countInTicks, engine.clock);
+  recording.startMs = performance.now() - sinceCountIn * 1000;
+}
+
+function toggleRecord() {
+  if (!piece || !engine) return;
+  if (recording) return stopRecording();
+  const bar = piece.bars[engine.options.fromBar - 1];
+  const aligned = isPlay();
+  recording = {
+    startMs: null,
+    bpm: Math.round(piece.tempoMap.bpmAt(engine.rangeStart) * settings.tempo) / 100,
+    numerator: bar.numerator,
+    denominator: bar.denominator,
+    title: `${piece.name} (recorded ${new Date().toLocaleString()})`,
+    aligned,
+    events: [],
+  };
+  if (aligned && !engine.paused) alignRecording();
+  toast(aligned ? 'Recording. It starts with the count-in, so the bars line up in your DAW.' : 'Recording: play when you are ready.', 3000);
+  syncControls();
+}
+
+function stopRecording() {
+  const r = recording;
+  recording = null;
+  r.endMs = performance.now();
+  if (!r.events.some((e) => e.type === 'on')) {
+    toast('Nothing was recorded.');
+  } else {
+    if (r.startMs == null) r.startMs = r.events[0].time;
+    take = r;
+    const notes = r.events.filter((e) => e.type === 'on').length;
+    toast(`Take ready: ${notes} notes, ${Math.round((r.endMs - r.startMs) / 1000)} s. ▶ Take plays it, ⤓ Take saves it.`);
+  }
+  syncControls();
+}
+
+let recShown = -1;
+function updateRecButton(now) {
+  const sec = recording.startMs == null ? 0 : Math.max(0, Math.floor((now - recording.startMs) / 1000));
+  if (sec === recShown) return;
+  recShown = sec;
+  $('recBtn').textContent = `■ Stop rec ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+/** Play the take back on the Sound output: the piano plays exactly what you played. */
+function playTake() {
+  if (!take) return;
+  stopListen();
+  if (isPlay() && engine) engine.pause();
+  stopSound();
+  sound.synth.ensure();
+  takePlay = { t0: performance.now() - Math.max(0, take.events[0].time - take.startMs - 300), idx: 0, events: [...take.events].sort((a, b) => a.time - b.time) };
+  syncControls();
+}
+
+function stopTake() {
+  if (!takePlay) return;
+  takePlay = null;
+  sound.allOff();
+  syncControls();
+}
+
+function updateTake(now) {
+  if (!takePlay) return;
+  const elapsed = now - takePlay.t0;
+  const evs = takePlay.events;
+  while (takePlay.idx < evs.length && evs[takePlay.idx].time - take.startMs <= elapsed) {
+    const e = evs[takePlay.idx++];
+    if (e.type === 'on') sound.noteOn(e.pitch, e.velocity);
+    else if (e.type === 'off') sound.noteOff(e.pitch);
+    else if (e.controller === 64) sound.pedal(e.value >= 64);
+  }
+  if (takePlay.idx >= evs.length && !takePlay.ending) {
+    takePlay.ending = true; // let the last notes ring, then stop
+    const tp = takePlay;
+    setTimeout(() => takePlay === tp && stopTake(), 1500);
+  }
+}
+
+function download(bytes, name) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function saveTake() {
+  if (!take) return;
+  const d = new Date(take.startMs + performance.timeOrigin);
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  download(exportRecording(take, piece ? piece.ppq : 480), `${safeFileName(piece ? piece.name : 'piano')}-take-${stamp}.mid`);
+}
+
+function saveBars() {
+  if (!piece || !engine) return;
+  const { fromBar, toBar } = engine.options;
+  download(exportBars(piece, { fromBar, toBar }), `${safeFileName(piece.name)}-bars-${fromBar}-${toBar}.mid`);
+  toast(`Saved bars ${fromBar}–${toBar} (both hands) as a MIDI file.`, 3000);
+}
+
 function testSound() {
   sound.synth.ensure();
   [60, 64, 67, 72].forEach((p, i) => {
@@ -659,6 +784,8 @@ function frame(now) {
     flushPlayedBars();
     updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock - snapOffset))].number);
   }
+  updateTake(now);
+  if (recording) updateRecButton(now);
   draw(now);
   updateStatus();
   requestAnimationFrame(frame);
@@ -820,6 +947,11 @@ function syncControls() {
   $('listenMineChk').checked = settings.listenMine;
   $('echoChk').checked = settings.echo;
   $('listenBtn').textContent = listen ? '■ Stop' : '♪ Listen';
+  $('playTakeBtn').disabled = !take;
+  $('saveTakeBtn').disabled = !take;
+  $('playTakeBtn').textContent = takePlay ? '■ Stop take' : '▶ Take';
+  if (!recording) $('recBtn').textContent = '● Rec';
+  $('recBtn').classList.toggle('on', !!recording);
   $('volume').value = settings.volume;
   $('accompLabel').hidden = settings.hands === 'RL';
   $('lookahead').value = settings.lookahead;
@@ -895,6 +1027,10 @@ $('metroChk').addEventListener('change', (e) => {
 });
 $('playBtn').addEventListener('click', togglePlay);
 $('accompChk').addEventListener('change', (e) => setAccomp(e.target.checked));
+$('recBtn').addEventListener('click', toggleRecord);
+$('playTakeBtn').addEventListener('click', () => (takePlay ? stopTake() : playTake()));
+$('saveTakeBtn').addEventListener('click', saveTake);
+$('exportBarsBtn').addEventListener('click', saveBars);
 $('listenBtn').addEventListener('click', () => (listen ? stopListen() : startListen()));
 $('listenWhat').addEventListener('change', (e) => {
   settings.listenWhat = e.target.value;
@@ -1187,7 +1323,10 @@ midi.on('selected', ({ id, name }) => {
   settings.device = id === MidiInput.ALL ? null : name;
   saveSettings();
 });
-midi.on('noteon', ({ pitch, time }) => noteOn(pitch, time));
+midi.on('noteon', ({ pitch, time, velocity }) => noteOn(pitch, time, velocity));
+midi.on('cc', ({ controller, value, time }) => {
+  if ([64, 66, 67].includes(controller)) record({ time, type: 'cc', controller, value }); // sustain, sostenuto, soft
+});
 midi.on('noteoff', ({ pitch, time }) => noteOff(pitch, time));
 midi.on('alloff', allOff);
 midi.on('message', () => {

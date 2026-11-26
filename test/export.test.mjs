@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadPiece, buildPiece } from '../js/piece.js';
+import { parseMidi } from '../js/midifile.js';
+import { writeMidi, noteEvents } from '../js/midi-writer.js';
+import { exportBars, exportRecording, safeFileName } from '../js/export.js';
+
+const ode = loadPiece(readFileSync(new URL('../pieces/demo-ode-to-joy.mid', import.meta.url)), { name: 'Ode' });
+
+test('exporting bars 9-12 gives those bars, both hands, starting at tick 0', () => {
+  const out = loadPiece(exportBars(ode, { fromBar: 9, toBar: 12 }), { name: 'x' });
+  assert.equal(out.bars.length, 4);
+  assert.equal(out.bars[0].numerator, 4);
+  assert.equal(Math.round(out.tempoMap.bpmAt(0)), 100);
+  const src = ode.notes.filter((n) => n.bar >= 8 && n.bar <= 11);
+  assert.equal(out.notes.length, src.length);
+  assert.equal(out.notes[0].startTick, 0);
+  assert.deepEqual(out.notes.map((n) => n.pitch), src.map((n) => n.pitch));
+  assert.equal(out.counts.R, src.filter((n) => n.hand === 'R').length, 'right hand is the higher track');
+});
+
+test('export keeps tempo changes and time signature changes inside the range', () => {
+  const events = [
+    { tick: 0, type: 'tempo', usPerQuarter: 5e5 },
+    { tick: 0, type: 'timesig', numerator: 4, denominator: 4 },
+    { tick: 3840, type: 'timesig', numerator: 3, denominator: 4 },
+    { tick: 4800, type: 'tempo', usPerQuarter: 1e6 },
+    ...noteEvents([0, 1920, 3840, 5280].map((t) => ({ startTick: t, endTick: t + 400, pitch: 72 }))),
+  ];
+  const p = buildPiece(parseMidi(writeMidi({ ppq: 480, tracks: [{ events }] })), { name: 'p' });
+  const out = loadPiece(exportBars(p, { fromBar: 2, toBar: 4 }));
+  assert.deepEqual(out.bars.map((b) => b.numerator), [4, 3, 3]);
+  assert.equal(Math.round(out.tempoMap.bpmAt(0)), 120);
+  assert.equal(Math.round(out.tempoMap.bpmAt(4800 - 1920)), 60);
+  assert.deepEqual(out.notes.map((n) => n.startTick), [0, 1920, 3360]);
+});
+
+test('a recording becomes a file with the right timing, pedal and every note closed', () => {
+  const take = {
+    startMs: 1000,
+    endMs: 4000,
+    bpm: 60, // 1 beat = 1 s
+    numerator: 3,
+    denominator: 4,
+    title: 'take',
+    events: [
+      { time: 1000, type: 'on', pitch: 60, velocity: 70 },
+      { time: 1500, type: 'cc', controller: 64, value: 127 },
+      { time: 2000, type: 'off', pitch: 60 },
+      { time: 2000, type: 'on', pitch: 64, velocity: 50 },
+      { time: 2000.2, type: 'off', pitch: 64 }, // very short: still gets a length
+      { time: 3000, type: 'on', pitch: 67, velocity: 90 }, // never released
+      { time: 3200, type: 'off', pitch: 99 }, // never pressed: ignored
+    ],
+  };
+  const smf = parseMidi(exportRecording(take));
+  const p = buildPiece(smf);
+  assert.deepEqual(p.notes.map((n) => [n.startTick, n.pitch, n.velocity]), [[0, 60, 70], [480, 64, 50], [960, 67, 90]]);
+  assert.equal(p.notes[0].endTick, 480);
+  assert.ok(p.notes[1].endTick > p.notes[1].startTick);
+  assert.equal(p.notes[2].endTick, 1440, 'closed at the end of the take');
+  assert.equal(p.bars[0].numerator, 3);
+  assert.ok(smf.tracks[0].events.some((e) => e.kind === 'cc' && e.controller === 64 && e.tick === 240));
+});
+
+test('file names are safe on Windows', () => {
+  assert.equal(safeFileName('La La: "Land"/Up?'), 'La La- -Land-Up-');
+  assert.equal(safeFileName(''), 'piece');
+});

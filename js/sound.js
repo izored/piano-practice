@@ -164,6 +164,8 @@ export class Sound {
     this.volume = 0.8;
     this.floor = 45;
     this.sentAt = new Map(); // pitch -> time sent to the piano (to ignore the piano echoing it back)
+    this.sustain = false;
+    this.sustained = new Set();
   }
 
   /** port: a Web MIDI output, or null for the speakers. */
@@ -197,10 +199,26 @@ export class Sound {
 
   noteOff(pitch) {
     if (this.midiOut) this.midiOut.noteOff(pitch);
+    else if (this.sustain) this.sustained.add(pitch);
     else this.synth.noteOff(pitch);
   }
 
+  /** Sustain pedal (when playing back a recording). */
+  pedal(down) {
+    if (this.midiOut) {
+      this.midiOut.send([0xb0 | this.midiOut.channel, 64, down ? 127 : 0]);
+      return;
+    }
+    this.sustain = down;
+    if (!down) {
+      for (const p of this.sustained) this.synth.noteOff(p);
+      this.sustained.clear();
+    }
+  }
+
   allOff() {
+    this.sustain = false;
+    this.sustained.clear();
     if (this.midiOut) this.midiOut.allOff();
     this.synth.allOff();
   }
