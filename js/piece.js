@@ -92,6 +92,7 @@ export function buildPiece(smf, { name = 'Untitled', handMap = null, splitPitch 
     splitPitch,
     tempoMap,
     key,
+    keySigs,
     preferFlats: key.sharpsFlats < 0,
     endTick: bars.length ? bars[bars.length - 1].endTick : lastNoteEnd,
     maxNoteTicks: notes.reduce((m, n) => Math.max(m, n.endTick - n.startTick), 0),

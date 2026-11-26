@@ -69,3 +69,26 @@ test('file names are safe on Windows', () => {
   assert.equal(safeFileName('La La: "Land"/Up?'), 'La La- -Land-Up-');
   assert.equal(safeFileName(''), 'piece');
 });
+
+test('a pedal held at the start or the end of a take is written and released', () => {
+  const take = {
+    startMs: 0, endMs: 2000, bpm: 120, numerator: 4, denominator: 4,
+    initialCC: [{ controller: 64, value: 127 }],
+    events: [{ time: 0, type: 'on', pitch: 60, velocity: 60 }, { time: 500, type: 'off', pitch: 60 }],
+  };
+  const ccs = parseMidi(exportRecording(take)).tracks[0].events.filter((e) => e.kind === 'cc' && e.controller === 64);
+  assert.deepEqual(ccs.map((e) => [e.tick, e.value]), [[0, 127], [1921, 0]]);
+});
+
+test('same pitch in both hands: the earlier note ends where the next one starts', () => {
+  const events = [
+    ...noteEvents([{ startTick: 0, endTick: 960, pitch: 67 }], 0),
+    ...noteEvents([{ startTick: 480, endTick: 720, pitch: 67 }, { startTick: 0, endTick: 400, pitch: 48 }, { startTick: 3840, endTick: 4000, pitch: 48 }], 1),
+  ]; // bar 2 is empty, bar 3 has a note
+  const p = buildPiece(parseMidi(writeMidi({ ppq: 480, tracks: [{ events: events.filter((e) => e.channel === 0) }, { events: events.filter((e) => e.channel === 1) }] })));
+  const smf = parseMidi(exportBars(p, { fromBar: 1, toBar: 2 }));
+  const g = buildPiece(smf).notes.filter((n) => n.pitch === 67);
+  assert.deepEqual(g.map((n) => [n.startTick, n.endTick]), [[0, 480], [480, 720]]);
+  const eot = smf.tracks[0].events.find((e) => e.endOfTrack);
+  assert.equal(eot.tick, 3840, 'the file lasts the whole range, trailing empty bar included');
+});

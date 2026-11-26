@@ -200,13 +200,15 @@ export class Sound {
     return this.midiOut ? Math.max(1, Math.round(lifted * (0.25 + 0.75 * this.volume))) : lifted;
   }
 
-  noteOn(pitch, velocity) {
+  /** raw: play the velocity as it is (a recording), without lifting quiet notes or the volume. */
+  noteOn(pitch, velocity, raw = false) {
+    this.sustained.delete(pitch); // struck again under the pedal: the new note must keep sounding
     if (this.midiOut) {
-      const v = this.velocity(velocity);
+      const v = raw ? Math.max(1, Math.min(127, Math.round(velocity ?? 64))) : this.velocity(velocity);
       this.midiOut.noteOn(pitch, v);
       this.sentAt.set(pitch, { t: performance.now(), v });
     } else {
-      this.synth.noteOn(pitch, this.velocity(velocity));
+      this.synth.noteOn(pitch, raw ? velocity : this.velocity(velocity));
     }
   }
 
@@ -214,6 +216,16 @@ export class Sound {
     if (this.midiOut) this.midiOut.noteOff(pitch);
     else if (this.sustain) this.sustained.add(pitch);
     else this.synth.noteOff(pitch);
+  }
+
+  /** A pedal from a recording: exact value to the piano; the speakers only know sustain. */
+  cc(controller, value) {
+    if (this.midiOut) {
+      this.midiOut.send([0xb0 | this.midiOut.channel, controller & 127, Math.max(0, Math.min(127, value))]);
+      this.midiOut.pedalUsed = true;
+    } else if (controller === 64) {
+      this.pedal(value >= 64);
+    }
   }
 
   /** Sustain pedal (when playing back a recording). */

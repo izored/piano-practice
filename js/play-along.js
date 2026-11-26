@@ -179,7 +179,8 @@ export class PlayAlongEngine {
   }
 
   loopAround() {
-    const overflow = this.clock - this.rangeEnd;
+    // carry the overshoot in seconds: the bar after the range may have another tempo
+    const overflowSec = (this.clock - this.rangeEnd) / this.tps(this.rangeEnd - 1);
     // keep the finished pass open for its last notes
     this.tail = this.score ? { results: this.results, stats: this.stats, missIdx: this.missIdx, loop: this.loopCount, elapsed: 0 } : null;
     if (!this.score) this.emitPass({ ...this.stats, loop: this.loopCount });
@@ -188,19 +189,18 @@ export class PlayAlongEngine {
     this.tail = null; // restart() must not close it
     this.restart();
     this.tail = tail;
-    this.clock += overflow;
+    this.clock += overflowSec * this.tps(this.rangeStart);
     this.emit('loop', this.loopCount);
   }
 
-  /** Virtual tick inside the previous pass while its tail is open. */
-  tailTick(tick) {
-    return this.rangeEnd + (tick - (this.rangeStart - this.countInTicks));
+  /** Real seconds since the previous pass ended (we are in the next count-in). */
+  tailSec(tick) {
+    return (tick - (this.rangeStart - this.countInTicks)) / this.tps(this.rangeStart);
   }
 
   updateTail() {
     if (!this.tail) return;
-    const vt = this.tailTick(this.clock);
-    if (this.realSec(this.rangeEnd, vt) > this.windowsAt(this.rangeEnd).ok + GRACE) this.finishTail();
+    if (this.tailSec(this.clock) > this.windowsAt(this.rangeEnd - 1).ok + GRACE) this.finishTail();
   }
 
   /** Close the previous pass: every note not played is missed, then report it. */
@@ -245,15 +245,14 @@ export class PlayAlongEngine {
    * window, unless a later one is clearly on time. (Picking the closest instead lets a late
    * press steal the next repeated note and reports dragging as rushing.)
    */
-  match(pitch, t, results, w, vtick = t) {
+  match(pitch, t, results, w, offsetOf = (n) => this.realSec(n.startTick, t)) {
     let earliest = null;
     let onTime = null;
-    const horizon = vtick + this.secToTicks(w.ok) * 2;
     for (let i = 0; i < this.expected.length; i++) {
       const n = this.expected[i];
-      if (n.startTick > horizon) break;
+      const off = offsetOf(n); // seconds; negative = early
+      if (off < -w.ok * 2) break;
       if (n.pitch !== pitch || results.has(n.id)) continue;
-      const off = this.realSec(n.startTick, vtick);
       if (Math.abs(off) > w.ok) continue;
       if (!earliest) earliest = { n, off };
       if (Math.abs(off) <= w.onTime && (!onTime || Math.abs(off) < Math.abs(onTime.off))) onTime = { n, off };
@@ -270,8 +269,8 @@ export class PlayAlongEngine {
 
     // the last notes of the previous pass, while its tail is open
     if (this.tail) {
-      const vt = this.tailTick(t);
-      const m = this.match(pitch, t, this.tail.results, this.windowsAt(this.rangeEnd), vt);
+      const since = this.tailSec(t);
+      const m = this.match(pitch, t, this.tail.results, this.windowsAt(this.rangeEnd - 1), (n) => this.realSec(n.startTick, this.rangeEnd) + since);
       if (m) return this.judge(m.n, { kind: classify(m.off), offset: m.off }, this.tail);
     }
     const m = this.match(pitch, t, this.results, w);

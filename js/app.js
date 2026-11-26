@@ -212,9 +212,7 @@ function makeEngine() {
     engine.on('pass', (s) => {
       if (tracker.flush()) saveStats();
       onPass(s);
-    });
-    engine.on('loop', () => {
-      if (settings.echo) startListen('range', 'start');
+      if (settings.echo && settings.loop && !quietPass) startListen('range', 'start');
     });
     engine.on('done', () => {
       showMessage('End of the range', 'Press Space or Start to play it again.');
@@ -307,7 +305,13 @@ function handNear(pitch, tick, candidates) {
   return best ? best.hand : pitch >= 60 ? RIGHT : LEFT;
 }
 
+let quietPass = false; // closing a pass because of a restart: report it, but no hear-first
 function discardPass() {
+  if (isPlay() && engine && engine.tail) {
+    quietPass = true;
+    engine.finishTail(); // the pass that just ended is complete: save it
+    quietPass = false;
+  }
   tracker.discard();
   enteredBars.clear();
 }
@@ -477,20 +481,26 @@ function allOff() {
 function togglePlay() {
   if (!engine || !isPlay()) return;
   sound.synth.ensure(); // audio needs a user gesture
+  stopTake();
   if (listen) return stopListen();
   if (engine.paused) {
     hideMessage();
-    const atStart = engine.clock <= engine.rangeStart - engine.countInTicks + 1;
+    const atStart = engine.done || engine.clock <= engine.rangeStart - engine.countInTicks + 1;
     if (settings.echo && atStart) return startListen('range', 'start');
-    engine.latencyMs = latencyMs();
-    beatsScheduled.clear();
-    engine.start();
-    alignRecording();
+    startPass();
   } else {
     engine.pause();
     stopSound();
   }
   syncControls();
+}
+
+/** Start (or resume) the play-along clock. */
+function startPass() {
+  engine.latencyMs = latencyMs();
+  beatsScheduled.clear();
+  engine.start();
+  alignRecording();
 }
 
 function stopSound() {
@@ -582,11 +592,12 @@ async function setOutput(id) {
 function startListen(what = settings.listenWhat, then = null) {
   if (!piece || !engine) return;
   if (listen) stopListen();
+  stopTake();
   sound.synth.ensure();
-  if (isPlay()) engine.pause();
-  stopSound();
+  needAudio();
   const n = piece.bars.length;
-  const here = engine.step ? engine.step.bar + 1 : piece.bars[barIndexAt(piece.bars, Math.max(engine.rangeStart, engine.clock))].number;
+  const at = engine.step ? engine.step.bar + 1 : piece.bars[barIndexAt(piece.bars, Math.max(engine.rangeStart, engine.clock))].number;
+  const here = clamp(at, engine.options.fromBar, engine.options.toBar);
   let from, to;
   if (what === 'range') [from, to] = [engine.options.fromBar, engine.options.toBar];
   else if (what === 'piece') [from, to] = [1, n];
@@ -598,6 +609,8 @@ function startListen(what = settings.listenWhat, then = null) {
     toast(`Nothing to hear in ${from === to ? `bar ${from}` : `bars ${from}–${to}`}.`);
     return;
   }
+  if (isPlay()) engine.pause();
+  stopSound();
   // start just before the first note rather than on a silent bar
   le.clock = Math.max(le.rangeStart, le.expected[0].startTick - piece.ppq / 2);
   const player = new NotePlayer(sound);
@@ -620,10 +633,12 @@ function stopListen(finished = false) {
   if (isPlay() && engine) {
     discardPass();
     engine.restart();
-    if (finished && then === 'start') engine.start();
+    // hear-first: the pass starts after listening (also when you stop the Listen early)
+    if (then === 'start') startPass();
     else showMessage('Your turn', 'Press Space to play along.');
-  } else if (finished) {
-    toast('Your turn', 1800);
+  } else {
+    if (engine && engine.stepStartedAt != null) engine.stepStartedAt = performance.now(); // listening is not hesitating
+    if (finished) toast('Your turn', 1800);
   }
   syncControls();
 }
@@ -653,17 +668,30 @@ function drawListen(now) {
 
 // ---------- record what you play, export MIDI files ----------
 
+const pedals = new Map(); // controller -> last value from the piano (to know a pedal held when Rec starts)
+
+/** Events are stored in take time (ms from the take's zero), so a later re-alignment cannot move them. */
 function record(ev) {
   if (!recording) return;
-  if (recording.startMs == null) recording.startMs = ev.time; // free recording starts at your first key
-  recording.events.push(ev);
+  if (recording.zeroMs == null) recording.zeroMs = ev.time; // free recording starts at your first key
+  recording.events.push({ ...ev, time: ev.time - recording.zeroMs });
 }
 
-/** In play-along, time zero of the take is the start of the pass's count-in, so bars line up. */
+/**
+ * Play-along: put the count-in of the pass that is starting on a bar line of the take, so the
+ * bars line up in a DAW. After a pause or restart, the new section starts at the bar after the
+ * last recorded note. Key presses are compensated for latency like in the scoring.
+ */
 function alignRecording() {
   if (!recording || !recording.aligned || !isPlay() || !engine) return;
   const sinceCountIn = engine.realSec(engine.rangeStart - engine.countInTicks, engine.clock);
-  recording.startMs = performance.now() - sinceCountIn * 1000;
+  const countInMs = performance.now() - sinceCountIn * 1000 + (engine.latencyMs || 0);
+  let offset = 0;
+  if (recording.events.length) {
+    const barMs = recording.numerator * (4 / recording.denominator) * (60000 / recording.bpm);
+    offset = (Math.floor(recording.events[recording.events.length - 1].time / barMs) + 1) * barMs;
+  }
+  recording.zeroMs = countInMs - offset;
 }
 
 function toggleRecord() {
@@ -672,7 +700,10 @@ function toggleRecord() {
   const bar = piece.bars[engine.options.fromBar - 1];
   const aligned = isPlay();
   recording = {
-    startMs: null,
+    zeroMs: null,
+    startMs: 0,
+    recordedAt: Date.now(),
+    initialCC: [64, 66, 67].filter((c) => (pedals.get(c) || 0) >= 64).map((c) => ({ controller: c, value: pedals.get(c) })),
     bpm: Math.round(piece.tempoMap.bpmAt(engine.rangeStart) * settings.tempo) / 100,
     numerator: bar.numerator,
     denominator: bar.denominator,
@@ -688,11 +719,10 @@ function toggleRecord() {
 function stopRecording() {
   const r = recording;
   recording = null;
-  r.endMs = performance.now();
+  r.endMs = r.zeroMs == null ? 0 : performance.now() - r.zeroMs;
   if (!r.events.some((e) => e.type === 'on')) {
     toast('Nothing was recorded.');
   } else {
-    if (r.startMs == null) r.startMs = r.events[0].time;
     take = r;
     const notes = r.events.filter((e) => e.type === 'on').length;
     toast(`Take ready: ${notes} notes, ${Math.round((r.endMs - r.startMs) / 1000)} s. ▶ Take plays it, ⤓ Take saves it.`);
@@ -702,7 +732,7 @@ function stopRecording() {
 
 let recShown = -1;
 function updateRecButton(now) {
-  const sec = recording.startMs == null ? 0 : Math.max(0, Math.floor((now - recording.startMs) / 1000));
+  const sec = recording.zeroMs == null ? 0 : Math.max(0, Math.floor((now - recording.zeroMs) / 1000));
   if (sec === recShown) return;
   recShown = sec;
   $('recBtn').textContent = `■ Stop rec ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -715,6 +745,7 @@ function playTake() {
   if (isPlay() && engine) engine.pause();
   stopSound();
   sound.synth.ensure();
+  for (const c of take.initialCC || []) sound.cc(c.controller, c.value);
   takePlay = { t0: performance.now() - Math.max(0, take.events[0].time - take.startMs - 300), idx: 0, events: [...take.events].sort((a, b) => a.time - b.time) };
   syncControls();
 }
@@ -732,9 +763,9 @@ function updateTake(now) {
   const evs = takePlay.events;
   while (takePlay.idx < evs.length && evs[takePlay.idx].time - take.startMs <= elapsed) {
     const e = evs[takePlay.idx++];
-    if (e.type === 'on') sound.noteOn(e.pitch, e.velocity);
+    if (e.type === 'on') sound.noteOn(e.pitch, e.velocity, true); // exactly as played
     else if (e.type === 'off') sound.noteOff(e.pitch);
-    else if (e.controller === 64) sound.pedal(e.value >= 64);
+    else sound.cc(e.controller, e.value);
   }
   if (takePlay.idx >= evs.length && !takePlay.ending) {
     takePlay.ending = true; // let the last notes ring, then stop
@@ -756,7 +787,7 @@ function download(bytes, name) {
 
 function saveTake() {
   if (!take) return;
-  const d = new Date(take.startMs + performance.timeOrigin);
+  const d = new Date(take.recordedAt);
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
   download(exportRecording(take, piece ? piece.ppq : 480), `${safeFileName(piece ? piece.name : 'piano')}-take-${stamp}.mid`);
 }
@@ -818,12 +849,12 @@ function nextBeat(tick) {
   return { tick: t, accent, key: `${e.loopCount}:${t}`, countIn: false };
 }
 
-function metronome() {
+function metronome(from = engine && engine.clock) {
   if (!isPlay() || !engine || engine.paused || engine.done || listen) {
     beatsScheduled.clear();
     return;
   }
-  const b = nextBeat(engine.clock);
+  const b = nextBeat(Math.min(from, engine.clock));
   if (!b || beatsScheduled.has(b.key)) return;
   if (!b.countIn && !settings.metronome) return;
   const inSec = (b.tick - engine.clock) / engine.tps();
@@ -845,10 +876,11 @@ function frame(now) {
     l.player.update(l.engine.clock, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
     if (listen) updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, l.engine.clock))].number);
   } else if (engine) {
+    const before = engine.clock;
     engine.update(dt, now);
     snapOffset *= Math.exp(-dt * 12);
     if (snapOffset < 1) snapOffset = 0;
-    metronome();
+    metronome(before);
     updateAccompaniment(now);
     flushPlayedBars();
     updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock - snapOffset))].number);
@@ -1166,6 +1198,7 @@ $('skipBtn').addEventListener('click', () => engine && !isPlay() && engine.skip(
 function restart() {
   if (!engine) return;
   stopListen();
+  stopTake();
   stopSound();
   discardPass();
   engine.loopCount = 0;
@@ -1424,7 +1457,9 @@ midi.on('selected', ({ id, name }) => {
 });
 midi.on('noteon', ({ pitch, time, velocity }) => noteOn(pitch, time, velocity));
 midi.on('cc', ({ controller, value, time }) => {
-  if ([64, 66, 67].includes(controller)) record({ time, type: 'cc', controller, value }); // sustain, sostenuto, soft
+  if (![64, 66, 67].includes(controller)) return; // sustain, sostenuto, soft
+  pedals.set(controller, value);
+  record({ time, type: 'cc', controller, value });
 });
 midi.on('noteoff', ({ pitch, time }) => noteOff(pitch, time));
 midi.on('alloff', allOff);
