@@ -6,13 +6,14 @@ import { MidiInput } from './midi-input.js';
 import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
 import { Sound } from './sound.js';
+import { NotePlayer } from './player.js';
 import { PassTracker, EMPTY, barSummary, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = {
   mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
-  metronome: false, device: null, piece: null,
+  metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null,
 };
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
 const saveSettings = () => store.set('pp.settings', settings);
@@ -32,6 +33,7 @@ let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
 const layout = new KeyLayout();
 const midi = new MidiInput();
 const sound = new Sound();
+const accomp = new NotePlayer(sound); // the other hand, played by the app
 
 // ---------- canvases ----------
 
@@ -195,6 +197,7 @@ function configure() {
   stopSound();
   tracker.discard();
   engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
+  accomp.setNotes(settings.accomp ? accompNotes() : []);
   if (isPlay()) engine.pause();
   snapOffset = 0;
   feedback = [];
@@ -397,7 +400,66 @@ function togglePlay() {
 }
 
 function stopSound() {
+  accomp.stop();
   sound.allOff();
+}
+
+// ---------- the other hand, played by the app ----------
+
+function accompNotes() {
+  if (!piece || !engine) return [];
+  const hands = handsSet();
+  return piece.notes.filter((n) => !hands.has(n.hand) && n.startTick >= engine.rangeStart && n.startTick < engine.rangeEnd);
+}
+
+function updateAccompaniment(now) {
+  if (!engine || !accomp.notes.length) return;
+  let limit;
+  if (isPlay()) limit = engine.paused || engine.done ? accomp.lastLimit : engine.clock;
+  else if (engine.done) limit = accomp.lastLimit;
+  else limit = engine.waiting ? engine.step.tick - 1 : engine.clock; // wait mode: hold the other hand until you play
+  accomp.update(limit, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq });
+}
+
+function setAccomp(on) {
+  settings.accomp = on;
+  saveSettings();
+  if (on) sound.synth.ensure();
+  accomp.setNotes(on ? accompNotes() : []);
+  if (engine) accomp.seek(engine.clock);
+  syncControls();
+}
+
+function renderOutputs() {
+  const sel = $('outputSelect');
+  const outs = midi.outputs;
+  sel.replaceChildren(new Option('Computer speakers', ''), ...outs.map((o) => new Option(o.name, o.id)));
+  const cur = outs.find((o) => o.name === settings.outputName);
+  sel.value = cur ? cur.id : '';
+  const port = cur ? midi.outputPort(cur.id) : null;
+  if (port && (!sound.midiOut || sound.midiOut.port !== port)) sound.setTarget(port);
+  else if (!port && sound.midiOut) {
+    sound.setTarget(null);
+    toast(`${settings.outputName} is not available: sound goes to the computer speakers.`);
+  }
+}
+
+function setOutput(id) {
+  const port = midi.outputPort(id);
+  settings.outputName = port ? port.name : null;
+  saveSettings();
+  stopSound();
+  sound.setTarget(port);
+  if (!port) sound.synth.ensure();
+}
+
+function testSound() {
+  sound.synth.ensure();
+  [60, 64, 67, 72].forEach((p, i) => {
+    setTimeout(() => sound.noteOn(p, 80), i * 180);
+    setTimeout(() => sound.noteOff(p), i * 180 + 700);
+  });
+  if (sound.midiOut && sound.midiOut.error) toast(`Could not send to the piano: ${sound.midiOut.error}`);
 }
 
 // metronome: a click on every beat while the play-along clock runs (always during the count-in)
@@ -442,6 +504,7 @@ function frame(now) {
     snapOffset *= Math.exp(-dt * 12);
     if (snapOffset < 1) snapOffset = 0;
     metronome();
+    updateAccompaniment(now);
     flushPlayedBars();
     updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock - snapOffset))].number);
   }
@@ -500,7 +563,7 @@ function draw(now) {
     good = engine.fresh;
     wrong = engine.wrongHeld;
   }
-  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets, good, wrong, held, flashes, preferFlats: piece.preferFlats, now });
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets, good, wrong, held, flashes, sounding: accomp.sounding, preferFlats: piece.preferFlats, now });
 }
 
 let lastStatus = '';
@@ -589,6 +652,9 @@ function syncControls() {
   $('namesChk').checked = settings.names;
   $('fitChk').checked = settings.fit;
   $('metroChk').checked = settings.metronome;
+  $('accompChk').checked = settings.accomp;
+  $('volume').value = settings.volume;
+  $('accompLabel').hidden = settings.hands === 'RL';
   $('lookahead').value = settings.lookahead;
   const play = isPlay();
   $('playBtn').hidden = !play;
@@ -661,6 +727,16 @@ $('metroChk').addEventListener('change', (e) => {
   if (settings.metronome) sound.synth.ensure();
 });
 $('playBtn').addEventListener('click', togglePlay);
+$('accompChk').addEventListener('change', (e) => setAccomp(e.target.checked));
+$('outputSelect').addEventListener('change', (e) => setOutput(e.target.value));
+$('testSoundBtn').addEventListener('click', testSound);
+$('volume').addEventListener('input', (e) => {
+  settings.volume = Number(e.target.value);
+  saveSettings();
+  sound.setVolume(settings.volume / 100);
+});
+// Chrome starts audio only after a click or key press on the page
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => sound.synth.ensure(), { once: true });
 $('restartBtn').addEventListener('click', restart);
 $('backBtn').addEventListener('click', () => {
   if (!engine || isPlay()) return;
@@ -903,8 +979,14 @@ function renderDevices() {
     : 'No MIDI access yet.';
 }
 
-midi.on('status', renderMidiStatus);
-midi.on('devices', renderDevices);
+midi.on('status', () => {
+  renderMidiStatus();
+  renderOutputs();
+});
+midi.on('devices', () => {
+  renderDevices();
+  renderOutputs();
+});
 midi.on('selected', ({ id, name }) => {
   settings.device = id === MidiInput.ALL ? null : name;
   saveSettings();
@@ -952,6 +1034,7 @@ function clamp(v, lo, hi) {
 
 async function start() {
   resize();
+  sound.setVolume(settings.volume / 100);
   syncControls();
   renderMidiStatus();
   midi.init(settings.device);

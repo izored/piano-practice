@@ -70,6 +70,15 @@
       <label class="check" title="Click on every beat in play-along (M)"><input id="metroChk" type="checkbox"> Metronome</label>
     </div>
 
+    <div class="group sound-group">
+      <span class="label">Sound</span>
+      <label for="outputSelect" class="sr">Sound output</label>
+      <select id="outputSelect" title="Where the app plays notes: the computer speakers, or your piano over MIDI (it then plays with its own sound)"></select>
+      <button id="testSoundBtn" type="button" class="small" title="Play a short chord on the selected output">Test</button>
+      <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Playback volume" title="Playback volume">
+      <label class="check" id="accompLabel" title="While you practise one hand, the app plays the other one"><input id="accompChk" type="checkbox"> Other hand plays</label>
+    </div>
+
     <div class="group">
       <span class="label">Look ahead</span>
       <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">

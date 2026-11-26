@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { NotePlayer } from '../js/player.js';
+import { makeTempoMap } from '../js/piece.js';
+
+const tempoMap = makeTempoMap([{ tick: 0, usPerQuarter: 500000 }], 480); // 120 BPM: 480 ticks = 0.5 s
+const note = (tick, pitch, hand = 'L') => ({ startTick: tick, endTick: tick + 480, pitch, velocity: 60, hand });
+
+function fakeSound() {
+  const log = [];
+  return { log, noteOn: (p, v) => log.push(['on', p, v]), noteOff: (p) => log.push(['off', p]) };
+}
+
+test('plays notes as the clock passes them and releases them after their length', () => {
+  const s = fakeSound();
+  const pl = new NotePlayer(s);
+  pl.setNotes([note(480, 50), note(0, 48), note(960, 52)]);
+  const opts = { tempoMap, tempo: 1, maxLag: 480 };
+  pl.update(0, 0, opts);
+  assert.deepEqual(s.log, [['on', 48, 60]]);
+  assert.deepEqual([...pl.sounding], [[48, 'L']]);
+  pl.update(479, 100, opts); // held back just before the next note (wait mode)
+  assert.equal(s.log.length, 1);
+  pl.update(480, 600, opts); // 48 has played for 0.5 s: released; 50 starts
+  assert.deepEqual(s.log.slice(1), [['on', 50, 60], ['off', 48]]);
+});
+
+test('half tempo doubles how long notes ring', () => {
+  const s = fakeSound();
+  const pl = new NotePlayer(s);
+  pl.setNotes([note(0, 48)]);
+  pl.update(0, 0, { tempoMap, tempo: 0.5, maxLag: 480 });
+  pl.update(10, 900, { tempoMap, tempo: 0.5, maxLag: 480 });
+  assert.equal(s.log.filter((e) => e[0] === 'off').length, 0, 'still sounding after 0.9 s');
+  pl.update(10, 1000, { tempoMap, tempo: 0.5, maxLag: 480 });
+  assert.deepEqual(s.log.at(-1), ['off', 48]);
+});
+
+test('jumping back replays from there; jumping far ahead skips old notes', () => {
+  const s = fakeSound();
+  const pl = new NotePlayer(s);
+  pl.setNotes([note(0, 48), note(480, 50), note(2400, 55)]);
+  const opts = { tempoMap, tempo: 1, maxLag: 480 };
+  pl.update(480, 0, opts);
+  s.log.length = 0;
+  pl.update(0, 10, opts); // loop back to the start
+  assert.deepEqual(s.log.filter((e) => e[0] === 'on'), [['on', 48, 60]]);
+  s.log.length = 0;
+  pl.update(2400, 20, opts); // big jump: 480 is too far behind, 2400 plays
+  assert.deepEqual(s.log.filter((e) => e[0] === 'on'), [['on', 55, 60]]);
+  pl.stop();
+  assert.equal(pl.sounding.size, 0);
+});

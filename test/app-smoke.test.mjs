@@ -173,6 +173,12 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key(' '); // pause
   key('[');
   key(']');
+  // other hand plays along (practising the right hand), on the speakers
+  key('1');
+  byId('accompChk').checked = true;
+  byId('accompChk').dispatch('change');
+  frames(200);
+  byId('testSoundBtn').click();
   key('w'); // back to wait mode
   frames(20);
   assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));

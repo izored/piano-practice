@@ -68,6 +68,7 @@ export class KeyLayout {
  * state: {
  *   targets: Map<pitch, 'R'|'L'|'B'>, good: Set, wrong: Set, held: Set,
  *   flashes: Map<pitch, msTimestamp>  (recent wrong notes, fade out)
+ *   sounding: Map<pitch, 'R'|'L'>  (notes the app is playing: accompaniment, Listen)
  *   preferFlats, now
  * }
  */
@@ -89,6 +90,8 @@ export function drawKeyboard(ctx, layout, w, h, state) {
     if (state.held.has(p)) return COLORS.held;
     const f = state.flashes.get(p);
     if (f && now - f < 450) return mix(black ? '#1c1f26' : '#ebe8e2', COLORS.bad, 1 - (now - f) / 450);
+    const s = state.sounding && state.sounding.get(p);
+    if (s) return mix(black ? '#1c1f26' : '#ebe8e2', COLORS[s] || COLORS.R, 0.6);
     return black ? '#1c1f26' : '#ebe8e2';
   };
 

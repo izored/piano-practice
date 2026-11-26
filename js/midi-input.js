@@ -59,6 +59,16 @@ export class MidiInput {
     return [...this.access.inputs.values()].map((i) => ({ id: i.id, name: i.name || 'MIDI input', manufacturer: i.manufacturer || '', state: i.state, connection: i.connection }));
   }
 
+  /** MIDI outputs: usually the piano itself, so it can play notes with its own sound. */
+  get outputs() {
+    if (!this.access) return [];
+    return [...this.access.outputs.values()].filter((o) => o.state === 'connected').map((o) => ({ id: o.id, name: o.name || 'MIDI output' }));
+  }
+
+  outputPort(id) {
+    return (this.access && id && this.access.outputs.get(id)) || null;
+  }
+
   get selectedName() {
     if (this.selectedId === ALL) return 'All MIDI inputs';
     const i = this.access && this.access.inputs.get(this.selectedId);

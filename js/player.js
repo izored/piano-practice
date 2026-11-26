@@ -7,7 +7,7 @@ export class NotePlayer {
     this.sound = sound;
     this.notes = [];
     this.idx = 0;
-    this.active = new Map(); // pitch -> time (ms) to release
+    this.active = new Map(); // pitch -> { offAt (ms), hand }
     this.lastLimit = -Infinity;
   }
 
@@ -43,20 +43,22 @@ export class NotePlayer {
       if (limit - n.startTick > maxLag) continue;
       this.sound.noteOn(n.pitch, n.velocity);
       const ms = ((tempoMap.tickToSec(n.endTick) - tempoMap.tickToSec(n.startTick)) / tempo) * 1000;
-      this.active.set(n.pitch, now + Math.max(60, ms - 15));
+      this.active.set(n.pitch, { offAt: now + Math.max(60, ms - 15), hand: n.hand });
     }
     this.lastLimit = limit;
-    for (const [pitch, offAt] of this.active) {
-      if (offAt <= now) {
+    for (const [pitch, a] of this.active) {
+      if (a.offAt <= now) {
         this.sound.noteOff(pitch);
         this.active.delete(pitch);
       }
     }
   }
 
-  /** Pitches sounding right now (to light the keys during Listen). */
+  /** Pitch -> hand of the notes sounding right now (to light the keys). */
   get sounding() {
-    return this.active;
+    const m = new Map();
+    for (const [pitch, a] of this.active) m.set(pitch, a.hand);
+    return m;
   }
 
   stop() {
