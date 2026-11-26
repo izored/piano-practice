@@ -39,7 +39,9 @@ export class Synth {
 
   noteOn(pitch, velocity = 80) {
     const ctx = this.ensure();
-    if (!ctx) return;
+    // Until Chrome lets audio start (after a click or key press on the page), stay silent:
+    // scheduling into a stopped context would play every note at once later.
+    if (!ctx || ctx.state !== 'running') return;
     this.noteOff(pitch, 0.03);
     const t = ctx.currentTime;
     const f = 440 * 2 ** ((pitch - 69) / 12);
@@ -81,8 +83,11 @@ export class Synth {
     const v = this.voices.get(pitch);
     if (!v || !this.ctx) return;
     const t = this.ctx.currentTime;
-    v.g.gain.cancelScheduledValues(t);
-    v.g.gain.setValueAtTime(v.g.gain.value, t);
+    if (v.g.gain.cancelAndHoldAtTime) v.g.gain.cancelAndHoldAtTime(t); // keeps the current level: no pop
+    else {
+      v.g.gain.cancelScheduledValues(t);
+      v.g.gain.setValueAtTime(Math.min(v.g.gain.value, 0.4), t);
+    }
     v.g.gain.setTargetAtTime(0.0001, t, release / 3);
     for (const o of v.oscs) o.stop(t + release * 2 + 0.05);
     this.voices.delete(pitch);
@@ -99,7 +104,7 @@ export class Synth {
   /** A metronome click `inSec` seconds from now, scheduled on the audio clock (no frame jitter). */
   clickAt(inSec, accent = false) {
     const ctx = this.ensure();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime + Math.max(0, inSec);
     const o = ctx.createOscillator();
     o.type = 'sine';
@@ -144,12 +149,19 @@ export class MidiOut {
     this.sounding.delete(pitch);
   }
 
-  /** Release every note we started, then "all notes off" and sustain off: no stuck notes on the piano. */
-  allOff() {
+  /**
+   * Release the notes we started. Only with `reset` (output change, page closing, after a take
+   * that used the pedal) also send sustain-off and all-notes-off: some pianos treat incoming MIDI
+   * like their own keyboard, and that would lift your pedal and cut the notes you are holding.
+   */
+  allOff(reset = false) {
     for (const p of this.sounding) this.send([0x80 | this.channel, p, 0]);
     this.sounding.clear();
-    this.send([0xb0 | this.channel, 64, 0]);
-    this.send([0xb0 | this.channel, 123, 0]);
+    if (reset || this.pedalUsed) {
+      this.send([0xb0 | this.channel, 64, 0]);
+      this.send([0xb0 | this.channel, 123, 0]);
+      this.pedalUsed = false;
+    }
   }
 }
 
@@ -170,7 +182,7 @@ export class Sound {
 
   /** port: a Web MIDI output, or null for the speakers. */
   setTarget(port) {
-    this.allOff();
+    this.allOff(true);
     this.midiOut = port ? new MidiOut(port) : null;
   }
 
@@ -190,8 +202,9 @@ export class Sound {
 
   noteOn(pitch, velocity) {
     if (this.midiOut) {
-      this.midiOut.noteOn(pitch, this.velocity(velocity));
-      this.sentAt.set(pitch, performance.now());
+      const v = this.velocity(velocity);
+      this.midiOut.noteOn(pitch, v);
+      this.sentAt.set(pitch, { t: performance.now(), v });
     } else {
       this.synth.noteOn(pitch, this.velocity(velocity));
     }
@@ -207,6 +220,7 @@ export class Sound {
   pedal(down) {
     if (this.midiOut) {
       this.midiOut.send([0xb0 | this.midiOut.channel, 64, down ? 127 : 0]);
+      this.midiOut.pedalUsed = true;
       return;
     }
     this.sustain = down;
@@ -216,10 +230,10 @@ export class Sound {
     }
   }
 
-  allOff() {
+  allOff(reset = false) {
     this.sustain = false;
     this.sustained.clear();
-    if (this.midiOut) this.midiOut.allOff();
+    if (this.midiOut) this.midiOut.allOff(reset);
     this.synth.allOff();
   }
 
@@ -231,9 +245,17 @@ export class Sound {
     this.synth.clickAt(inSec, accent);
   }
 
-  /** Did we just send this note to the piano? Then an incoming note-on is probably its echo. */
-  isEcho(pitch, now = performance.now()) {
-    const t = this.sentAt.get(pitch);
-    return t != null && now - t < 30;
+  /**
+   * Did we just send this note to the piano? An incoming note-on with the same pitch and the
+   * same velocity within 30 ms is its echo (pianos with MIDI thru send our notes back).
+   */
+  isEcho(pitch, velocity, now = performance.now()) {
+    const s = this.sentAt.get(pitch);
+    return !!s && now - s.t < 30 && velocity === s.v;
+  }
+
+  /** Is audio able to play on the speakers? (Chrome needs a click or key press first.) */
+  get audioReady() {
+    return this.synth.ready;
   }
 }

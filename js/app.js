@@ -414,14 +414,19 @@ function applyKeyRange() {
   layout.resize(kbSize.w || kbCanvas.getBoundingClientRect().width);
 }
 
+const echoDropped = new Set(); // pitches whose note-on was the piano echoing us: drop their note-off too
 function noteOn(pitch, time = performance.now(), velocity = 64) {
-  if (sound.isEcho(pitch, time)) return; // the piano repeating a note we sent it
+  if (sound.isEcho(pitch, velocity, time)) {
+    echoDropped.add(pitch); // the piano repeating a note we sent it
+    return;
+  }
   held.add(pitch);
   record({ time, type: 'on', pitch, velocity });
   if (engine && !listen && !takePlay) engine.noteOn(pitch, time);
 }
 
 function noteOff(pitch, time = performance.now()) {
+  if (echoDropped.delete(pitch)) return;
   held.delete(pitch);
   record({ time, type: 'off', pitch });
   if (engine) engine.noteOff(pitch, time);
@@ -466,19 +471,31 @@ function accompNotes() {
   return piece.notes.filter((n) => !hands.has(n.hand) && n.startTick >= engine.rangeStart && n.startTick < engine.rangeEnd);
 }
 
+let audioHintShown = false;
+/** Speakers need one click on the page before Chrome plays sound: say so once. */
+function needAudio() {
+  if (sound.midiOut || sound.audioReady || audioHintShown) return;
+  audioHintShown = true;
+  toast('Click anywhere on the page once to turn the sound on (the browser needs a click first).', 6000);
+}
+
 function updateAccompaniment(now) {
   if (!engine || !accomp.notes.length) return;
+  needAudio();
   let limit;
   if (isPlay()) limit = engine.paused || engine.done ? accomp.lastLimit : engine.clock;
   else if (engine.done) limit = accomp.lastLimit;
   else limit = engine.waiting ? engine.step.tick - 1 : engine.clock; // wait mode: hold the other hand until you play
-  accomp.update(limit, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq });
+  accomp.update(limit, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
 }
 
 function setAccomp(on) {
   settings.accomp = on;
   saveSettings();
-  if (on) sound.synth.ensure();
+  if (on) {
+    sound.synth.ensure();
+    needAudio();
+  }
   accomp.setNotes(on ? accompNotes() : []);
   if (engine) accomp.seek(engine.clock);
   syncControls();
@@ -498,8 +515,20 @@ function renderOutputs() {
   }
 }
 
-function setOutput(id) {
+async function setOutput(id) {
   const port = midi.outputPort(id);
+  if (port) {
+    try {
+      await port.open();
+    } catch (e) {
+      toast(`Could not open ${port.name} (${e.name}). Another program may be using it: close it and choose it again.`, 7000);
+      $('outputSelect').value = '';
+      settings.outputName = null;
+      saveSettings();
+      sound.setTarget(null);
+      return;
+    }
+  }
   settings.outputName = port ? port.name : null;
   saveSettings();
   stopSound();
@@ -705,11 +734,15 @@ function saveBars() {
 
 function testSound() {
   sound.synth.ensure();
+  if (sound.midiOut) sound.midiOut.error = '';
   [60, 64, 67, 72].forEach((p, i) => {
     setTimeout(() => sound.noteOn(p, 80), i * 180);
     setTimeout(() => sound.noteOff(p), i * 180 + 700);
   });
-  if (sound.midiOut && sound.midiOut.error) toast(`Could not send to the piano: ${sound.midiOut.error}`);
+  setTimeout(() => {
+    if (sound.midiOut && sound.midiOut.error) toast(`Could not send to the piano: ${sound.midiOut.error}`);
+    else if (!sound.midiOut && !sound.audioReady) toast('No sound yet: click the page once, then Test again.');
+  }, 4 * 180 + 800);
 }
 
 // metronome: clicks scheduled slightly ahead on the audio clock so they land exactly on the beat
@@ -773,7 +806,7 @@ function frame(now) {
   if (listen) {
     const l = listen;
     l.engine.update(dt, now);
-    l.player.update(l.engine.clock, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq });
+    l.player.update(l.engine.clock, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
     if (listen) updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, l.engine.clock))].number);
   } else if (engine) {
     engine.update(dt, now);
@@ -1052,8 +1085,27 @@ $('volume').addEventListener('input', (e) => {
   saveSettings();
   sound.setVolume(settings.volume / 100);
 });
-// Chrome starts audio only after a click or key press on the page
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => sound.synth.ensure(), { once: true });
+// Chrome starts audio only after a click or key press on the page (piano keys do not count)
+const UNLOCK = ['pointerdown', 'pointerup', 'click', 'keydown'];
+function unlockAudio() {
+  sound.synth.ensure();
+  if (sound.audioReady) for (const t of UNLOCK) window.removeEventListener(t, unlockAudio);
+}
+for (const t of UNLOCK) window.addEventListener(t, unlockAudio);
+// release everything on the piano when the tab is hidden or closed (the loop stops then)
+if (document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    stopListen();
+    stopTake();
+    if (isPlay() && engine && !engine.paused) {
+      engine.pause();
+      syncControls();
+    }
+    stopSound();
+  });
+}
+window.addEventListener('pagehide', () => sound.allOff(true));
 $('restartBtn').addEventListener('click', restart);
 $('backBtn').addEventListener('click', () => {
   if (!engine || isPlay()) return;

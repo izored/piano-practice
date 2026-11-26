@@ -52,3 +52,16 @@ test('jumping back replays from there; jumping far ahead skips old notes', () =>
   pl.stop();
   assert.equal(pl.sounding.size, 0);
 });
+
+test('after a jump, a note that is still sounding (held bass) plays for what is left of it', () => {
+  const s = fakeSound();
+  const pl = new NotePlayer(s);
+  pl.setNotes([{ startTick: 0, endTick: 4800, pitch: 36, velocity: 60, hand: 'L' }, note(960, 50)]);
+  const opts = { tempoMap, tempo: 1, maxLag: 120 };
+  pl.update(2400, 0, opts); // jumped from 0 to 2400 in one go
+  assert.deepEqual(s.log, [['on', 36, 60]], 'the short note at 960 is over: skipped');
+  pl.update(2400, 2400, opts);
+  assert.equal(s.log.length, 1, 'bass still sounding after 2.4 s (2.5 s were left)');
+  pl.update(2400, 2600, opts);
+  assert.deepEqual(s.log.at(-1), ['off', 36]);
+});

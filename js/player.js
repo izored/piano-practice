@@ -40,9 +40,13 @@ export class NotePlayer {
     if (limit < this.lastLimit - 1) this.seek(limit);
     while (this.idx < this.notes.length && this.notes[this.idx].startTick <= limit) {
       const n = this.notes[this.idx++];
-      if (limit - n.startTick > maxLag) continue;
+      // After a jump forward, don't fire everything at once: skip notes that are over and
+      // let notes that are still sounding (a held bass) play for what is left of them.
+      const late = limit - n.startTick > maxLag;
+      if (late && n.endTick <= limit) continue;
+      const from = late ? limit : n.startTick;
       this.sound.noteOn(n.pitch, n.velocity);
-      const ms = ((tempoMap.tickToSec(n.endTick) - tempoMap.tickToSec(n.startTick)) / tempo) * 1000;
+      const ms = ((tempoMap.tickToSec(n.endTick) - tempoMap.tickToSec(from)) / tempo) * 1000;
       this.active.set(n.pitch, { offAt: now + Math.max(60, ms - 15), hand: n.hand });
     }
     this.lastLimit = limit;
