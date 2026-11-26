@@ -4,7 +4,7 @@ Learn a piece on your own digital piano. Piano Practice listens to your piano ov
 play (falling notes, an 88-key keyboard and sheet music), waits for you or plays along in time, plays
 the music on your piano so you can hear it first, and remembers which bars give you trouble.
 
-![Piano Practice playing Ode to Joy: sheet music with the current bar highlighted, falling notes and the keyboard](docs/screenshot.png)
+![Piano Practice on Ode to Joy in wait mode: sheet music with the current bar highlighted and a suggested pedal, falling notes with the pedal lane, and the keyboard](docs/screenshot.png)
 
 **Use it now:** <https://izored.github.io/piano-practice/> in Chrome or Edge, with your piano connected by USB.
 Nothing to install, and nothing leaves your computer. If you like, it can also run as an app with its own window
@@ -19,6 +19,7 @@ and icon (see [Use it as an app](docs/GUIDE.md#use-it-as-an-app-optional)).
 - **Bars and tempo**: loop any bars, tempo 30-100%, metronome.
 - **Bar stats**: a strip shows where your mistakes are and suggests the weakest bars to loop next.
 - **Sheet music** drawn from the piece, with the current bar highlighted, plus the original PDF if you have it.
+- **Sustain pedal**: as written in the file or suggested, played by Listen and shown on the sheet and in the falling notes.
 - **Record and export**: record yourself (pedals included), play the take back on the piano, save takes and bar ranges as `.mid` files for Studio Pro, MuseScore or the piano.
 - **Any MIDI file**: demo pieces included; add your own.
 
