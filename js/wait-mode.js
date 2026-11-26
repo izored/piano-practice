@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Wait mode: the music flows at the chosen tempo, but stops at each note or chord
 // until you play it. Playing ahead is allowed: the cursor jumps forward to you.
 // Pure logic (no DOM), so it can be tested in Node.

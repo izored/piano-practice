@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Key geometry shared by the keyboard and the falling-notes view, and the keyboard renderer.
 import { isBlack, noteName } from './piece.js';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Smoke test: run the canvas renderers against a fake 2D context to catch runtime errors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ function fakeCtx() {
   return { ctx, calls };
 }
 
-const piece = loadPiece(readFileSync(new URL('../pieces/lalaland-up-1.mid', import.meta.url)), { name: 't' });
+const piece = loadPiece(readFileSync(new URL('../pieces/demo-ode-to-joy.mid', import.meta.url)), { name: 't' });
 
 test('keyboard and waterfall render without errors across the piece', () => {
   for (const [lo, hi] of [[21, 108], [48, 108]]) {
@@ -33,7 +34,7 @@ test('keyboard and waterfall render without errors across the piece', () => {
     layout.resize(1600);
     assert.equal(layout.keys.size, hi - lo + 1);
     const e = new WaitEngine(piece);
-    e.configure({ hands: new Set(['R', 'L']), fromBar: 1, toBar: 74 });
+    e.configure({ hands: new Set(['R', 'L']), fromBar: 1, toBar: 16 });
     const wf = fakeCtx();
     const kb = fakeCtx();
     let guard = 0;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Piece library: MIDI files in the pieces/ folder (served by server.js), plus files you
 // open or drop in the browser (kept in this browser's localStorage). Also small settings storage.
 
@@ -23,14 +24,27 @@ export const store = {
 };
 
 export async function listPieces() {
-  let folder = [];
-  try {
-    const res = await fetch('api/pieces', { cache: 'no-store' });
-    if (res.ok) folder = await res.json();
-  } catch {
-    // server without the listing endpoint
+  // Local server: live folder listing. Static hosting (GitHub Pages): pieces/index.json.
+  let folder = null;
+  for (const url of ['api/pieces', 'pieces/index.json']) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        folder = await res.json();
+        break;
+      }
+    } catch {
+      // try the next source
+    }
   }
-  const folderEntries = folder.map((p) => ({ id: 'file:' + p.file, name: p.file.replace(/\.(mid|midi)$/i, ''), source: 'folder', url: p.url, pdf: p.pdf }));
+  const folderEntries = (folder || []).map((p) => ({
+    id: (p.folder === 'my-pieces' ? 'mine:' : 'file:') + p.file,
+    name: p.file.replace(/\.(mid|midi)$/i, ''),
+    source: p.folder === 'my-pieces' ? 'mine' : 'folder',
+    url: p.url,
+    pdf: p.pdf || null,
+    meta: p.meta || null,
+  }));
   const imported = store.get(IMPORTED_KEY, []).map((p) => ({ id: 'imported:' + p.name, name: p.name, source: 'imported', b64: p.b64 }));
   return [...folderEntries, ...imported];
 }

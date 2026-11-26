@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Falling-notes view. Notes fall toward the keyboard; the bottom edge is "now".
 import { COLORS, roundRect } from './keyboard.js';
 import { isBlack, noteName } from './piece.js';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Standard MIDI File (SMF) reader. Works in the browser and in Node.
 // parseMidi(bytes) -> { format, ppq, tracks: [{ name, events: [...] }] }
 // Every event has an absolute `tick`. Channel events have `channel` (0-15).

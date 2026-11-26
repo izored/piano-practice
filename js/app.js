@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { loadPiece, noteName, barIndexAt, RIGHT, LEFT, OFF, SPLIT } from './piece.js';
 import { WaitEngine } from './wait-mode.js';
 import { MidiInput } from './midi-input.js';
@@ -54,8 +55,9 @@ async function refreshLibrary(selectId) {
   const sel = $('pieceSelect');
   sel.innerHTML = '';
   const groups = [
-    ['pieces/ folder', library.filter((p) => p.source === 'folder')],
-    ['Opened in this browser', library.filter((p) => p.source !== 'folder')],
+    ['My pieces (my-pieces/ folder)', library.filter((p) => p.source === 'mine')],
+    ['Demo pieces', library.filter((p) => p.source === 'folder')],
+    ['Opened in this browser', library.filter((p) => p.source === 'imported' || p.source === 'session')],
   ];
   for (const [label, items] of groups) {
     if (!items.length) continue;
@@ -561,6 +563,18 @@ $('helpBtn').addEventListener('click', () => {
 
 // ---------- start ----------
 
+// v0.1 kept every piece in pieces/ (id "file:x.mid"); personal pieces now live in my-pieces/ ("mine:x.mid").
+function migrateMovedPiece() {
+  const old = settings.piece;
+  if (!old || !old.startsWith('file:') || library.some((p) => p.id === old)) return;
+  const moved = library.find((p) => p.id === 'mine:' + old.slice(5));
+  if (!moved) return;
+  const cfg = store.get('pp.piece.' + old, null);
+  if (cfg && !store.get('pp.piece.' + moved.id, null)) store.set('pp.piece.' + moved.id, cfg);
+  settings.piece = moved.id;
+  saveSettings();
+}
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -571,6 +585,7 @@ async function start() {
   renderMidiStatus();
   midi.init(settings.device);
   await refreshLibrary();
+  migrateMovedPiece();
   const first = library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
   else showMessage('No pieces yet', 'Put .mid files in the pieces/ folder, or click Open MIDI…');

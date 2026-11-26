@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Print what the app will see in a MIDI file: parts, hands, bars, tempo, steps.
 // Usage: node tools/inspect.mjs pieces/your-piece.mid [--bars]
 import { readFileSync } from 'node:fs';

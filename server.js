@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Tiny static server for the practice app. No dependencies.
 // Run: node server.js   then open http://localhost:8765
 // Web MIDI needs a secure context; http://localhost counts as one.
@@ -7,7 +8,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
-const PIECES_DIR = path.join(ROOT, 'pieces');
+// pieces/    demo pieces that ship with the app (tracked in git)
+// my-pieces/ your own pieces (git-ignored, so copyrighted scores are never published)
+const FOLDERS = ['pieces', 'my-pieces'];
 const PORT = Number(process.env.PORT) || 8765;
 const HOST = '127.0.0.1'; // only reachable from this computer
 
@@ -28,20 +31,29 @@ const TYPES = {
 };
 
 function listPieces() {
-  let files = [];
-  try {
-    files = fs.readdirSync(PIECES_DIR);
-  } catch {
-    return [];
-  }
-  return files
-    .filter((f) => /\.(mid|midi)$/i.test(f))
-    .sort((a, b) => a.localeCompare(b))
-    .map((f) => {
+  const out = [];
+  for (const folder of FOLDERS) {
+    let files = [];
+    try {
+      files = fs.readdirSync(path.join(ROOT, folder));
+    } catch {
+      continue;
+    }
+    const find = (name) => files.find((g) => g.toLowerCase() === name.toLowerCase());
+    for (const f of files.filter((f) => /\.(mid|midi)$/i.test(f)).sort((a, b) => a.localeCompare(b))) {
       const base = f.replace(/\.(mid|midi)$/i, '');
-      const pdf = files.find((g) => g.toLowerCase() === (base + '.pdf').toLowerCase());
-      return { file: f, url: 'pieces/' + encodeURIComponent(f), pdf: pdf ? 'pieces/' + encodeURIComponent(pdf) : null };
-    });
+      const pdf = find(base + '.pdf');
+      const meta = find(base + '.json');
+      out.push({
+        file: f,
+        folder,
+        url: `${folder}/${encodeURIComponent(f)}`,
+        pdf: pdf ? `${folder}/${encodeURIComponent(pdf)}` : null,
+        meta: meta ? `${folder}/${encodeURIComponent(meta)}` : null,
+      });
+    }
+  }
+  return out;
 }
 
 const server = http.createServer((req, res) => {
@@ -94,6 +106,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Piano practice app running at  http://localhost:${PORT}`);
-  console.log(`Pieces folder: ${PIECES_DIR}  (${listPieces().length} MIDI file(s))`);
+  const pieces = listPieces();
+  for (const folder of FOLDERS) console.log(`  ${folder}/: ${pieces.filter((p) => p.folder === folder).length} MIDI file(s)`);
   console.log('Open that URL in Chrome. Press Ctrl+C here to stop.');
 });

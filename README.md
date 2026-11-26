@@ -36,8 +36,12 @@ Keyboard shortcuts: `R` restart · `←` back one note · `→` skip a note · `
 
 ## Other pieces
 
-- Copy any `.mid` file into the `pieces/` folder and reload the page, **or**
+- Copy any `.mid` file into the `my-pieces/` folder and reload the page. This folder is git-ignored,
+  so scores you don't own the rights to are never published. A PDF with the same name is opened by the PDF button. **Or**
 - click **Open MIDI…** (or drop a file on the page). Opened files are kept in this browser.
+
+`pieces/` holds the demo pieces that ship with the app (public-domain melodies in simple arrangements;
+regenerate them with `node tools/make-demos.mjs`).
 
 Hands are detected automatically: files with two or more tracks use one part per track (the higher
 part is the right hand); a single track with several channels uses channels; a single
@@ -57,7 +61,7 @@ the site settings, close other apps that use the piano's port (DAWs such as Stud
 
 ## Notes on the La La Land x Up file
 
-`pieces/lalaland-up-1.mid` is a copy of `lalaland-up-1.mid`, left as exported. Where it disagrees with the PDF:
+This arrangement is not part of the repository (copyright). Locally, `my-pieces/lalaland-up-1.mid` is a copy of `lalaland-up-1.mid`, left as exported. Where it disagrees with the PDF:
 
 - **Bar 45, right hand, beat 1**: the PDF has E5 + G6; the MIDI has E6 + G7 (an octave higher).
 - **Bar 11, right hand**: the PDF shows a half note D (the bar is a beat short); the MIDI holds it as a dotted half.
@@ -79,3 +83,14 @@ js/app.js          UI wiring
 pieces/            MIDI files shown in the piece list
 test/              npm test
 ```
+
+## License
+
+Copyright (C) 2026 izored
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+In short: anyone may use, study, change and share this app. If you share a changed version, you must
+share its source code too, under the same licence, for free.

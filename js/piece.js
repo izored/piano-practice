@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Turns a parsed MIDI file into a practice "piece": notes with hands, bars, tempo map.
 // Works for any MIDI file:
 //   - 2+ tracks with notes  -> one part per track (typical score export: upper staff = right hand)

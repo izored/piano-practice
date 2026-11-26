@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Web MIDI input: device list, selection, connection state, note on/off.
 // status values:
 //   'unsupported'  browser has no Web MIDI (use Chrome or Edge)
