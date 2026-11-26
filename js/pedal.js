@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sustain pedal: as written in the MIDI file, or suggested automatically for pieces that have none.
+// Pure logic (no DOM), tested in Node.
+
+export const PEDAL_CONTROLLERS = [64, 66, 67]; // sustain, sostenuto, soft
+export const MODES = ['file', 'auto', 'off'];
+
+/** Sustain pedal intervals [{ down, up }] (ticks) from controller events. Value 64 and up = down. */
+export function sustainIntervals(events, endTick = Infinity) {
+  const out = [];
+  let down = null;
+  for (const e of [...events].sort((a, b) => a.tick - b.tick)) {
+    if (e.controller !== 64) continue;
+    if (e.value >= 64) {
+      if (down == null) down = e.tick;
+    } else if (down != null) {
+      if (e.tick > down) out.push({ down, up: e.tick });
+      down = null;
+    }
+  }
+  if (down != null && endTick > down) out.push({ down, up: endTick });
+  return out;
+}
+
+export function intervalsToEvents(intervals) {
+  const out = [];
+  for (const iv of intervals) {
+    out.push({ tick: iv.down, controller: 64, value: 127 });
+    out.push({ tick: iv.up, controller: 64, value: 0 });
+  }
+  return out.sort((a, b) => a.tick - b.tick || a.value - b.value); // a release before a press at the same tick
+}
+
+/**
+ * Suggested "legato" pedal, the way pianists usually pedal an accompaniment: the pedal changes
+ * where the harmony changes, read from the left hand (or the whole piece if it has no left hand).
+ * The notes of each beat are compared with the previous beat: the pedal changes at the first
+ * left-hand note of every bar, and at a beat whose notes are mostly different (a new chord).
+ * Moving notes over the same harmony (broken chords, a melody in the left hand) keep the pedal.
+ * The pedal comes up exactly at the change and goes down a 32nd later (so the old harmony is
+ * cleared), and comes up when the left hand stops sounding (no pedal through silent bars).
+ */
+export function autoPedal(piece) {
+  const { ppq, bars } = piece;
+  const lh = piece.notes.filter((n) => n.hand === 'L');
+  const src = lh.length ? lh : piece.notes;
+  if (!src.length) return [];
+
+  // onsets per (bar, beat): the first onset tick and the pitch classes played in that beat
+  const beats = new Map();
+  for (const n of src) {
+    const bar = bars[n.bar];
+    const compound = bar.numerator % 3 === 0 && bar.numerator > 3 && bar.denominator >= 8;
+    const beatTicks = compound ? bar.beatTicks * 3 : bar.beatTicks;
+    const beat = Math.floor((n.startTick - bar.startTick) / beatTicks);
+    const key = n.bar * 1000 + beat;
+    if (!beats.has(key)) beats.set(key, { bar: n.bar, tick: n.startTick, pcs: new Set() });
+    const b = beats.get(key);
+    b.tick = Math.min(b.tick, n.startTick);
+    b.pcs.add(n.pitch % 12);
+  }
+  // a beat is a new harmony when most of its notes were not in the chord where the pedal last
+  // changed, nor in the beat just before (so a melody over one chord keeps the pedal)
+  const mostlyNew = (pcs, ref) => {
+    let known = 0;
+    for (const x of pcs) if (ref.has(x)) known++;
+    return known / pcs.size < 0.5;
+  };
+
+  const changes = [];
+  let prev = null;
+  let atChange = null;
+  for (const b of [...beats.values()].sort((x, y) => x.tick - y.tick)) {
+    const ref = new Set([...(atChange || []), ...(prev ? prev.pcs : [])]);
+    if (!prev || b.bar !== prev.bar || mostlyNew(b.pcs, ref)) {
+      changes.push(b.tick);
+      atChange = b.pcs;
+    }
+    prev = b;
+  }
+
+  const delay = Math.max(1, Math.round(ppq / 16));
+  const out = [];
+  for (let i = 0; i < changes.length; i++) {
+    const at = changes[i];
+    const next = i + 1 < changes.length ? changes[i + 1] : Infinity;
+    // the pedal holds while the left hand sounds (notes started since this change)
+    let soundEnd = at;
+    for (const n of src) if (n.startTick >= at && n.startTick < next) soundEnd = Math.max(soundEnd, n.endTick);
+    const down = at + delay;
+    const up = Math.min(next, soundEnd + delay);
+    if (up > down + delay) out.push({ down, up });
+  }
+  return out;
+}
+
+/** The pedal to play and show for a piece: 'file' (as written), 'auto' (suggested) or 'off'. */
+export function effectivePedal(piece, mode = 'file') {
+  if (mode === 'off') return { events: [], intervals: [], suggested: false };
+  if (mode === 'auto') {
+    const intervals = autoPedal(piece);
+    return { events: intervalsToEvents(intervals), intervals, suggested: true };
+  }
+  const events = piece.pedalEvents || [];
+  return { events, intervals: sustainIntervals(events, piece.endTick), suggested: false };
+}
+
+/** Pedal events between two ticks, starting with the state in force at `from` (a pedal already down). */
+export function pedalEventsIn(events, from, to) {
+  const state = new Map();
+  const inside = [];
+  for (const e of events) {
+    if (e.tick < from) state.set(e.controller, e.value);
+    else if (e.tick < to) inside.push(e);
+  }
+  const start = [...state].filter(([, v]) => v >= 64).map(([controller, value]) => ({ tick: from, controller, value }));
+  const out = [...start, ...inside];
+  // release whatever is still down at the end
+  const down = new Map();
+  for (const e of out) down.set(e.controller, e.value);
+  for (const [controller, value] of down) if (value >= 64) out.push({ tick: to, controller, value: 0 });
+  return out;
+}

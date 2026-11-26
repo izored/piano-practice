@@ -3,9 +3,10 @@
 // Pure logic (no DOM), tested in Node. Files open in any DAW (Studio Pro, MuseScore...) and
 // can be played back on a digital piano.
 import { writeMidi, noteEvents } from './midi-writer.js';
+import { pedalEventsIn } from './pedal.js';
 
-/** Bars `fromBar`..`toBar` (1-based, inclusive), both hands as two tracks on channel 1. */
-export function exportBars(piece, { fromBar, toBar, hands = new Set(['R', 'L']) }) {
+/** Bars `fromBar`..`toBar` (1-based, inclusive), both hands as two tracks on channel 1, with the pedal given. */
+export function exportBars(piece, { fromBar, toBar, hands = new Set(['R', 'L']), pedal = piece.pedalEvents || [] }) {
   const bars = piece.bars;
   const first = Math.max(1, Math.min(fromBar, bars.length));
   const last = Math.max(first, Math.min(toBar, bars.length));
@@ -47,7 +48,15 @@ export function exportBars(piece, { fromBar, toBar, hands = new Set(['R', 'L']) 
   }
   const track = (hand) => chosen.filter((n) => n.hand === hand);
   const tracks = [
-    { name: 'Right hand', events: [...meta, { tick: 0, type: 'program', channel: 0, program: 0 }, ...noteEvents(track('R'), 0, start)] },
+    {
+      name: 'Right hand',
+      events: [
+        ...meta,
+        { tick: 0, type: 'program', channel: 0, program: 0 },
+        ...noteEvents(track('R'), 0, start),
+        ...pedalEventsIn(pedal, start, end).map((e) => ({ tick: e.tick - start, type: 'cc', channel: 0, controller: e.controller, value: e.value })),
+      ],
+    },
     { name: 'Left hand', events: noteEvents(track('L'), 0, start) },
   ];
   return writeMidi({ ppq: piece.ppq, tracks });

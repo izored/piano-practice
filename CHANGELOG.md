@@ -6,6 +6,17 @@ All notable changes to Piano Practice are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-27
+
+### Added
+
+- **Sustain pedal.** Each piece has a pedal choice next to *Sound*: **as written** (the pedal in the MIDI file), **suggested**, or **none**.
+  - Listen and *Other hand plays* now press the pedal, on the piano or the speakers, so the music sounds legato the way a pianist plays it.
+  - The sheet shows the pedal under the left hand: *Ped.* and a line, with a notch where it changes. A suggested pedal is drawn in grey.
+  - **Suggested pedal** for pieces without one: it changes where the left-hand harmony changes, holds over tied chords and broken chords, and lifts when the left hand rests.
+  - Sostenuto and soft pedals in a file are played too, and *Bars .mid* exports keep the pedal.
+- Link option `pedal=file|auto|off`.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
@@ -57,7 +68,8 @@ All notable changes to Piano Practice are listed here. The format follows
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
-[Unreleased]: https://github.com/izored/piano-practice/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/izored/piano-practice/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/izored/piano-practice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/izored/piano-practice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/izored/piano-practice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/izored/piano-practice/releases/tag/v0.1.0

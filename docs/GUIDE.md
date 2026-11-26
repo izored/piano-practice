@@ -89,6 +89,25 @@ With the piano selected, the piano plays the music with its own sound: Listen, *
 - Some pianos send the notes they receive straight back. The app recognises this echo and does not score it.
 - When the app stops, it releases only the notes it played; your own pedal and held keys are not touched.
 
+## Sustain pedal
+
+Next to *Sound*, each piece has a pedal choice:
+
+- **Pedal as written**: the pedal stored in the MIDI file. Many files have none (the menu then says so).
+- **Suggested pedal**: the app works out a pedal for you. It changes where the left-hand harmony changes (usually once
+  a bar), holds over tied and broken chords, and lifts when the left hand rests. A good starting point; your teacher or
+  your ear may prefer other changes.
+- **No pedal**.
+
+What it does:
+
+- **Listen** and **Other hand plays** press the pedal while the app plays, on the piano or the speakers. With the piano
+  as *Sound*, the pedal also holds the notes you play, as if someone pressed it for you. The status line shows **Ped.**
+  while the app holds it.
+- The **sheet** shows the pedal under the left hand: *Ped.*, a line while it is down, and a notch where it changes
+  (lift and press again just after the new notes). A suggested pedal is drawn in grey.
+- **⤓ Bars .mid** keeps the pedal in the file, and **● Rec** records your own pedal.
+
 ## Your bar stats
 
 Every bar you finish is saved for each piece and hand, in this browser only.
@@ -183,6 +202,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 ```
 
 `piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`.
+`pedal` is `file` (as written), `auto` (suggested) or `off`.
 `open=settings`, `open=guide`, `open=news` or `open=help` opens that panel.
 
 ## Keyboard shortcuts

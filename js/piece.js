@@ -22,6 +22,7 @@ export function buildPiece(smf, { name = 'Untitled', handMap = null, splitPitch 
   const tempos = [];
   const timeSigs = [];
   const keySigs = [];
+  const pedalEvents = []; // sustain (64), sostenuto (66), soft (67)
   const raw = [];
   let fileEnd = 0;
 
@@ -34,6 +35,8 @@ export function buildPiece(smf, { name = 'Untitled', handMap = null, splitPitch 
         if (ev.type === 0x51 && ev.usPerQuarter > 0) tempos.push({ tick: ev.tick, usPerQuarter: ev.usPerQuarter });
         else if (ev.type === 0x58) timeSigs.push({ tick: ev.tick, numerator: ev.numerator, denominator: ev.denominator });
         else if (ev.type === 0x59) keySigs.push({ tick: ev.tick, sharpsFlats: ev.sharpsFlats, minor: ev.minor });
+      } else if (ev.kind === 'cc' && (ev.controller === 64 || ev.controller === 66 || ev.controller === 67)) {
+        pedalEvents.push({ tick: ev.tick, controller: ev.controller, value: ev.value, track: ti });
       } else if (ev.kind === 'on') {
         const k = ev.channel * 128 + ev.pitch;
         if (!open.has(k)) open.set(k, []);
@@ -93,6 +96,7 @@ export function buildPiece(smf, { name = 'Untitled', handMap = null, splitPitch 
     tempoMap,
     key,
     keySigs,
+    pedalEvents: pedalEvents.sort((a, b) => a.tick - b.tick),
     preferFlats: key.sharpsFlats || 0, // key signature, used to spell note names
     endTick: bars.length ? bars[bars.length - 1].endTick : lastNoteEnd,
     maxNoteTicks: notes.reduce((m, n) => Math.max(m, n.endTick - n.startTick), 0),

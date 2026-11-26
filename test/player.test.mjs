@@ -65,3 +65,26 @@ test('after a jump, a note that is still sounding (held bass) plays for what is 
   pl.update(2400, 2600, opts);
   assert.deepEqual(s.log.at(-1), ['off', 36]);
 });
+
+test('the pedal is pressed and released along the clock, set right after a jump, and lifted on stop', () => {
+  const s = fakeSound();
+  s.cc = (c, v) => s.log.push(['cc', c, v]);
+  const pl = new NotePlayer(s);
+  pl.setNotes([note(0, 48), note(960, 50)]);
+  pl.setPedal([{ tick: 30, controller: 64, value: 127 }, { tick: 960, controller: 64, value: 0 }, { tick: 990, controller: 64, value: 127 }]);
+  const opts = { tempoMap, tempo: 1, maxLag: 120 };
+  pl.update(0, 0, opts);
+  pl.update(30, 30, opts);
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 127]]);
+  assert.ok(pl.sustained);
+  s.log.length = 0;
+  pl.update(960, 960, opts); // change point: up before the new note
+  assert.deepEqual(s.log.slice(0, 2), [['cc', 64, 0], ['on', 50, 60]]);
+  s.log.length = 0;
+  pl.seek(500); // jump back into the first pedal
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 127]], 'pedal down where we land (it was up)');
+  s.log.length = 0;
+  pl.stop();
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 0]], 'always lifted when stopping');
+  assert.equal(pl.sustained, false);
+});

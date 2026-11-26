@@ -11,6 +11,7 @@ import { exportBars, exportRecording, safeFileName } from './export.js';
 import { SheetView } from './notation-view.js';
 import { renderMarkdown } from './markdown.js';
 import { KeyFilter, sameDevice } from './key-filter.js';
+import { effectivePedal, pedalEventsIn } from './pedal.js';
 import { VERSION } from './version.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
@@ -36,6 +37,7 @@ const flashes = new Map(); // pitch -> time of a wrong key (fades red)
 const goodFlashes = new Map(); // pitch -> time of a hit in play-along (fades green)
 let feedback = []; // floating "early / late" labels in play-along
 let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
+let pedalInfo = { events: [], intervals: [], suggested: false }; // the sustain pedal of this piece (as written / suggested / none)
 const enteredBars = new Set(); // wait mode: bars this pass reached at their first note
 let statsSaveFailed = false;
 const layout = new KeyLayout();
@@ -129,6 +131,7 @@ function setPiece(e, data) {
   $('toBar').value = clamp(cfg.to ?? n, from, n);
   tracker = new PassTracker(validStats(store.get('pp.stats.' + e.id, null)));
   loadMeta(e);
+  refreshPedal();
   enteredBars.clear();
   stripCells = [];
   applyKeyRange();
@@ -159,7 +162,7 @@ function openPdf() {
 function drawSheet(clock, highlight) {
   if (!settings.sheet || !sheet.available || !piece) return;
   const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))].number;
-  sheet.render({ piece, barNo, highlight, width: sheetSize.w, height: sheetSize.h, dpr: window.devicePixelRatio || 1 });
+  sheet.render({ piece, barNo, highlight, width: sheetSize.w, height: sheetSize.h, dpr: window.devicePixelRatio || 1, pedal: pedalInfo });
 }
 
 function savePieceCfg() {
@@ -256,6 +259,7 @@ function configure() {
   discardPass();
   engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
   accomp.setNotes(settings.accomp ? accompNotes() : []);
+  accomp.setPedal(accompPedal());
   if (isPlay()) engine.pause();
   snapOffset = 0;
   feedback = [];
@@ -539,6 +543,41 @@ function needAudio() {
   toast('Click anywhere on the page once to turn the sound on (the browser needs a click first).', 6000);
 }
 
+// ---------- sustain pedal ----------
+
+function pedalMode() {
+  return ['file', 'auto', 'off'].includes(pieceCfg.pedal) ? pieceCfg.pedal : 'file';
+}
+
+/** Work out this piece's pedal (as written in the file, suggested, or none) and show the choice. */
+function refreshPedal() {
+  if (!piece) return;
+  pedalInfo = effectivePedal(piece, pedalMode());
+  const sel = $('pedalSelect');
+  const written = piece.pedalEvents.some((e) => e.controller === 64);
+  if (sel.options && sel.options[0]) sel.options[0].textContent = written ? 'Pedal as written' : 'Pedal as written (none in this file)';
+  sel.value = pedalMode();
+  sheet.key = null;
+}
+
+/** The pedal the accompaniment plays: only while the app plays the other hand. */
+function accompPedal() {
+  if (!engine || !settings.accomp || !accomp.notes.length) return [];
+  return pedalEventsIn(pedalInfo.events, engine.rangeStart, engine.rangeEnd);
+}
+
+function setPedalMode(mode) {
+  pieceCfg.pedal = mode;
+  savePieceCfg();
+  refreshPedal();
+  accomp.setPedal(accompPedal());
+  if (engine) accomp.seek(engine.clock);
+  if (listen) {
+    listen.player.setPedal(pedalEventsIn(pedalInfo.events, listen.engine.rangeStart, listen.engine.rangeEnd));
+    listen.player.seek(listen.engine.clock);
+  }
+}
+
 function updateAccompaniment(now) {
   if (!engine || !accomp.notes.length) return;
   needAudio();
@@ -557,6 +596,7 @@ function setAccomp(on) {
     needAudio();
   }
   accomp.setNotes(on ? accompNotes() : []);
+  accomp.setPedal(accompPedal());
   if (engine) accomp.seek(engine.clock);
   syncControls();
 }
@@ -630,6 +670,7 @@ function startListen(what = settings.listenWhat, then = null) {
   le.clock = Math.max(le.rangeStart, le.expected[0].startTick - piece.ppq / 2);
   const player = new NotePlayer(sound);
   player.setNotes(le.expected);
+  player.setPedal(pedalEventsIn(pedalInfo.events, le.rangeStart, le.rangeEnd));
   le.on('done', () => stopListen(true));
   le.start();
   hideMessage();
@@ -810,7 +851,7 @@ function saveTake() {
 function saveBars() {
   if (!piece || !engine) return;
   const { fromBar, toBar } = engine.options;
-  download(exportBars(piece, { fromBar, toBar }), `${safeFileName(piece.name)}-bars-${fromBar}-${toBar}.mid`);
+  download(exportBars(piece, { fromBar, toBar, pedal: pedalInfo.events }), `${safeFileName(piece.name)}-bars-${fromBar}-${toBar}.mid`);
   toast(`Saved bars ${fromBar}–${toBar} (both hands) as a MIDI file.`, 3000);
 }
 
@@ -973,12 +1014,13 @@ function updateStatus() {
   if (!engine) return;
   if (listen) {
     const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, listen.engine.clock))].number;
-    const key = 'listen|' + barNo;
+    const ped = listen.player.sustained;
+    const key = 'listen|' + barNo + '|' + ped;
     if (key === lastStatus) return;
     lastStatus = key;
     $('barNow').textContent = barNo;
     const range = listen.from === listen.to ? `bar ${listen.from}` : `bars ${listen.from}–${listen.to}`;
-    $('nextNotes').innerHTML = `♪ Listening to ${range} <span class="muted">· ${sound.target === 'midi' ? 'on your piano' : 'on the speakers'} · Space or Esc to stop</span>`;
+    $('nextNotes').innerHTML = `♪ Listening to ${range}${ped ? ' <span class="ped">Ped.</span>' : ''} <span class="muted">· ${sound.target === 'midi' ? 'on your piano' : 'on the speakers'} · Space or Esc to stop</span>`;
     $('progress').textContent = 'then it is your turn';
     return;
   }
@@ -1159,6 +1201,7 @@ $('metroChk').addEventListener('change', (e) => {
 });
 $('playBtn').addEventListener('click', togglePlay);
 $('accompChk').addEventListener('change', (e) => setAccomp(e.target.checked));
+$('pedalSelect').addEventListener('change', (e) => setPedalMode(e.target.value));
 $('recBtn').addEventListener('click', toggleRecord);
 $('playTakeBtn').addEventListener('click', () => (takePlay ? stopTake() : playTake()));
 $('saveTakeBtn').addEventListener('click', saveTake);
@@ -1765,7 +1808,8 @@ function linkOptions() {
   if (q.get('hands') && ['R', 'L', 'RL'].includes(q.get('hands').toUpperCase())) o.hands = q.get('hands').toUpperCase();
   if (q.get('mode') && ['wait', 'play'].includes(q.get('mode'))) o.mode = q.get('mode');
   if (q.get('tempo') && Number(q.get('tempo')) >= 30) o.tempo = clamp(Math.round(Number(q.get('tempo')) / 5) * 5, 30, 100);
-  return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, nomidi: q.has('nomidi'), open: q.get('open') };
+  const pedal = ['file', 'auto', 'off'].includes(q.get('pedal')) ? q.get('pedal') : null;
+  return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, pedal, nomidi: q.has('nomidi'), open: q.get('open') };
 }
 
 async function start() {
@@ -1790,6 +1834,7 @@ async function start() {
   migrateMovedPiece();
   const wanted = link.piece && library.find((p) => p.name.toLowerCase() === link.piece.toLowerCase());
   if (wanted && (link.from || link.to)) store.set('pp.piece.' + wanted.id, { ...store.get('pp.piece.' + wanted.id, {}), from: link.from || 1, to: link.to || link.from });
+  if (wanted && link.pedal) store.set('pp.piece.' + wanted.id, { ...store.get('pp.piece.' + wanted.id, {}), pedal: link.pedal });
   const first = wanted || library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
   else showMessage('No pieces yet', 'Put .mid files in the my-pieces/ folder, or click Open MIDI…');

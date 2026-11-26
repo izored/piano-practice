@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Plays a list of notes as the practice clock passes them (other-hand accompaniment, Listen).
-// The clock is driven by the practice engine; this only follows it.
+// Plays a list of notes, and the sustain pedal, as the practice clock passes them (other-hand
+// accompaniment, Listen). The clock is driven by the practice engine; this only follows it.
 
 export class NotePlayer {
   constructor(sound) {
@@ -9,6 +9,9 @@ export class NotePlayer {
     this.idx = 0;
     this.active = new Map(); // pitch -> { offAt (ms), hand }
     this.lastLimit = -Infinity;
+    this.pedal = []; // [{ tick, controller, value }]
+    this.pIdx = 0;
+    this.pedalState = new Map(); // controller -> value we last sent
   }
 
   setNotes(notes) {
@@ -18,7 +21,14 @@ export class NotePlayer {
     this.lastLimit = -Infinity;
   }
 
-  /** Jump: forget what was playing and continue from this tick. */
+  /** Pedal events (sustain 64, sostenuto 66, soft 67) to play along with the notes. */
+  setPedal(events) {
+    this.releasePedal();
+    this.pedal = [...events].sort((a, b) => a.tick - b.tick || a.value - b.value);
+    this.pIdx = 0;
+  }
+
+  /** Jump: forget what was playing and continue from this tick (the pedal is set as it is there). */
   seek(tick) {
     this.stop();
     let lo = 0, hi = this.notes.length;
@@ -29,15 +39,35 @@ export class NotePlayer {
     }
     this.idx = lo;
     this.lastLimit = tick;
+    // the pedal in force just before this tick
+    const state = new Map();
+    let p = 0;
+    while (p < this.pedal.length && this.pedal[p].tick < tick) {
+      state.set(this.pedal[p].controller, this.pedal[p].value);
+      p++;
+    }
+    this.pIdx = p;
+    for (const [controller, value] of state) if (value >= 64) this.sendPedal(controller, value);
+  }
+
+  sendPedal(controller, value) {
+    if ((this.pedalState.get(controller) ?? 0) === value) return;
+    this.pedalState.set(controller, value);
+    if (this.sound.cc) this.sound.cc(controller, value);
   }
 
   /**
-   * Play every note that starts at or before `limit` (a tick).
+   * Play every note and pedal change at or before `limit` (a tick).
    * tempo: playback speed factor, so note lengths follow the practice tempo.
    * maxLag: notes more than this many ticks behind are skipped (after a jump forward).
    */
   update(limit, now, { tempoMap, tempo, maxLag }) {
     if (limit < this.lastLimit - 1) this.seek(limit);
+    // pedal first: a release at a change point clears the old harmony before the new notes
+    while (this.pIdx < this.pedal.length && this.pedal[this.pIdx].tick <= limit) {
+      const e = this.pedal[this.pIdx++];
+      this.sendPedal(e.controller, e.value);
+    }
     while (this.idx < this.notes.length && this.notes[this.idx].startTick <= limit) {
       const n = this.notes[this.idx++];
       // After a jump forward, don't fire everything at once: skip notes that are over and
@@ -65,7 +95,17 @@ export class NotePlayer {
     return m;
   }
 
+  /** Is the sustain pedal down right now? */
+  get sustained() {
+    return (this.pedalState.get(64) ?? 0) >= 64;
+  }
+
+  releasePedal() {
+    for (const [controller, value] of this.pedalState) if (value >= 64) this.sendPedal(controller, 0);
+  }
+
   stop() {
+    this.releasePedal();
     for (const pitch of this.active.keys()) this.sound.noteOff(pitch);
     this.active.clear();
   }

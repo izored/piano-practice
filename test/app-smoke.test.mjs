@@ -264,6 +264,16 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
     document.visibilityState = 'visible';
     for (const fn of docListeners.visibilitychange || []) fn();
   };
+  // suggested pedal for this piece: Listen holds the pedal and shows it
+  byId('pedalSelect').value = 'auto';
+  byId('pedalSelect').dispatch('change');
+  key('w');
+  frames(3);
+  key('h');
+  frames(30);
+  assert.match(byId('nextNotes').innerHTML, /Ped\./, 'pedal shown while listening');
+  key('Escape');
+  frames(3);
   // background off (default): hiding the window stops a Listen at once
   key('w');
   frames(5);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Service worker: lets the installed app open without a connection.
 // Network first (you always get the latest version when online), the saved copy when offline.
-const CACHE = 'piano-practice-0.3.0';
+const CACHE = 'piano-practice-0.4.0';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   'js/midifile.js',
   'js/notation-view.js',
   'js/notation.js',
+  'js/pedal.js',
   'js/piece.js',
   'js/play-along.js',
   'js/player.js',

@@ -266,3 +266,5 @@ a.btn.primary { background: var(--rh); border-color: var(--rh); color: #08111d; 
 .about-version a { color: inherit; }
 .about-disclaimer { margin-top: 2px; font-size: 12px; }
 .set-card code { white-space: nowrap; }
+.next-notes .ped { font-size: 13px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
+.sound-group #pedalSelect { max-width: 230px; }

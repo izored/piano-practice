@@ -96,6 +96,12 @@
       <button id="testSoundBtn" type="button" class="small" title="Play a short chord on the selected output">Test</button>
       <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Playback volume" title="Playback volume">
       <label class="check" id="accompLabel" title="While you practise one hand, the app plays the other one"><input id="accompChk" type="checkbox"> Other hand plays</label>
+      <label for="pedalSelect" class="sr">Sustain pedal</label>
+      <select id="pedalSelect" title="Sustain pedal for this piece: what the app plays (Listen, Other hand plays) and the pedal marks on the sheet">
+        <option value="file">Pedal as written</option>
+        <option value="auto">Suggested pedal</option>
+        <option value="off">No pedal</option>
+      </select>
     </div>
 
     <div class="group export-group">

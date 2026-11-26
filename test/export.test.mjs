@@ -92,3 +92,10 @@ test('same pitch in both hands: the earlier note ends where the next one starts'
   const eot = smf.tracks[0].events.find((e) => e.endOfTrack);
   assert.equal(eot.tick, 3840, 'the file lasts the whole range, trailing empty bar included');
 });
+
+test('exported bars keep the pedal, including a pedal already down at the first bar', () => {
+  const pedal = [{ tick: 30, controller: 64, value: 127 }, { tick: 3840, controller: 64, value: 0 }, { tick: 3870, controller: 64, value: 127 }, { tick: 5760, controller: 64, value: 0 }];
+  const smf = parseMidi(exportBars(ode, { fromBar: 2, toBar: 3, pedal }));
+  const cc = smf.tracks[0].events.filter((e) => e.kind === 'cc' && e.controller === 64).map((e) => [e.tick, e.value]);
+  assert.deepEqual(cc, [[0, 127], [1920, 0], [1950, 127], [3840, 0]]);
+});

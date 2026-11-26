@@ -46,7 +46,8 @@ export class SheetView {
   }
 
   /**
-   * state: { piece, barNo, highlight: Map(noteId -> hand), width, height, dpr }
+   * state: { piece, barNo, highlight: Map(noteId -> hand), width, height, dpr,
+   *          pedal: { intervals: [{ down, up }], suggested } }
    * Returns the bar range shown.
    */
   render(state) {
@@ -61,7 +62,11 @@ export class SheetView {
       this.lastPiece = piece;
       this.key = null;
     }
-    const key = [first, last, state.barNo, [...hl.keys()].join(','), width, height].join('|');
+    const pedal = state.pedal && state.pedal.intervals ? state.pedal : { intervals: [], suggested: false };
+    const sysStart = piece.bars[first - 1].startTick;
+    const sysEnd = piece.bars[last - 1].endTick;
+    const pedalHere = pedal.intervals.filter((iv) => iv.up > sysStart && iv.down < sysEnd);
+    const key = [first, last, state.barNo, [...hl.keys()].join(','), width, height, pedal.suggested, pedalHere.map((iv) => iv.down + '-' + iv.up).join(',')].join('|');
     if (key === this.key) return { first, last };
     this.key = key;
     const model = this.modelFor(piece, first, last);
@@ -74,7 +79,8 @@ export class SheetView {
     }
     const extraTop = Math.max(0, above * 5 + 16 - 40);
     const extraBottom = Math.max(0, below * 5 + 16 - 34);
-    const needed = 8 + extraTop + STAFF_GAP + 80 + 34 + extraBottom + 14;
+    const pedalRoom = pedalHere.length ? 26 : 0;
+    const needed = 8 + extraTop + STAFF_GAP + 80 + 34 + extraBottom + pedalRoom + 14;
 
     const dpr = state.dpr || 1;
     const c = this.canvas;
@@ -93,7 +99,7 @@ export class SheetView {
     ctx.setStrokeStyle(INK);
 
     try {
-      this.draw(VF, ctx, g, model, piece, state.barNo, hl, W, 8 + extraTop);
+      this.draw(VF, ctx, g, model, piece, state.barNo, hl, W, 8 + extraTop, { intervals: pedalHere, suggested: pedal.suggested, line: Math.max(0, Math.ceil(below / 2) - 1) });
       this.error = null;
     } catch (e) {
       this.error = e;
@@ -106,12 +112,12 @@ export class SheetView {
     g.fillStyle = '#6b6f78';
     g.font = '12px system-ui, sans-serif';
     g.textAlign = 'right';
-    g.fillText('Notation drawn from the MIDI file (simplified)', width - 10, height - 8);
+    g.fillText('Notation drawn from the MIDI file (simplified)' + (pedalHere.length && pedal.suggested ? ' · pedal: suggested' : ''), width - 10, height - 8);
     g.textAlign = 'left';
     return { first, last };
   }
 
-  draw(VF, ctx, g, model, piece, barNo, hl, W, top) {
+  draw(VF, ctx, g, model, piece, barNo, hl, W, top, pedal = null) {
     const n = model.bars.length;
     const firstExtra = 58 + Math.abs(piece.key.sharpsFlats || 0) * 10 + 26;
     const barW = Math.max(120, (W - LEFT - 10 - firstExtra) / n);
@@ -119,6 +125,7 @@ export class SheetView {
     const lastNote = { R: null, L: null }; // for ties over the bar line
     let prevSig = null;
     const prevClef = { R: null, L: null };
+    const lowNotes = []; // lower staff notes with their ticks, for the pedal line
 
     model.bars.forEach((bar, i) => {
       const w = barW + (i === 0 ? firstExtra : 0);
@@ -186,6 +193,7 @@ export class SheetView {
               ties.push(new VF.StaveTie({ first_note: notes[notes.length - 1], last_note: note, first_indices: indices, last_indices: indices }));
             }
             notes.push(note);
+            if (hand === 'L') lowNotes.push({ note, tick: p.tick ?? ev.startTick });
             lastNote[hand] = ev.rest ? null : { note, tie: !!p.tieToNext };
             // held into the next line: a tie to the edge
             if (i === n - 1 && e === events.length - 1 && k === ev.pieces.length - 1 && !ev.rest && p.tieToNext) {
@@ -210,5 +218,37 @@ export class SheetView {
       for (const t of ties) t.setContext(ctx).draw();
       x += w;
     });
+    if (pedal && pedal.intervals.length && lowNotes.length) this.drawPedal(VF, ctx, piece, lowNotes, pedal);
+  }
+
+  /**
+   * "Ped." and a bracket under the lower staff, with a notch where the pedal changes.
+   * A suggested (automatic) pedal is drawn in grey.
+   */
+  drawPedal(VF, ctx, piece, lowNotes, pedal) {
+    const unit = piece.ppq / 8;
+    const delay = Math.max(1, Math.round(piece.ppq / 16));
+    const notes = lowNotes.slice().sort((a, b) => a.tick - b.tick);
+    const first = notes[0], last = notes[notes.length - 1];
+    const at = (t) => notes.find((n) => n.tick >= t - unit / 2) || null;
+    const seq = [];
+    for (const iv of pedal.intervals) {
+      const down = iv.down - delay <= first.tick ? first : at(iv.down - delay);
+      const up = iv.up > last.tick + unit ? last : at(iv.up) || last;
+      if (!down || !up || up.tick <= down.tick) continue;
+      if (seq.length && down.tick < seq[seq.length - 1].tick) continue; // keep the line going left to right
+      seq.push(down, up);
+    }
+    if (seq.length < 2) return;
+    const color = pedal.suggested ? '#8a8f98' : INK;
+    ctx.save();
+    ctx.setFillStyle(color);
+    ctx.setStrokeStyle(color);
+    const mark = new VF.PedalMarking(seq.map((n) => n.note));
+    mark.setType(VF.PedalMarking.type.MIXED);
+    mark.setLine(pedal.line || 0);
+    mark.render_options.color = color;
+    mark.setContext(ctx).draw();
+    ctx.restore();
   }
 }

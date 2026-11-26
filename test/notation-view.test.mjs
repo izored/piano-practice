@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { loadPiece } from '../js/piece.js';
 import { SheetView } from '../js/notation-view.js';
+import { effectivePedal } from '../js/pedal.js';
 
 const require = createRequire(import.meta.url);
 globalThis.Vex = { Flow: require('../vendor/vexflow/vexflow-bravura.js') };
@@ -41,7 +42,8 @@ function renderAll(piece) {
   const highlight = new Map(piece.notes.slice(0, 3).map((n) => [n.id, n.hand]));
   for (const width of [700, 1400]) {
     for (let bar = 1; bar <= piece.bars.length; bar++) {
-      const shown = view.render({ piece, barNo: bar, highlight, width, height: 230, dpr: 1 });
+      const pedal = effectivePedal(piece, bar % 2 ? 'auto' : 'file');
+      const shown = view.render({ piece, barNo: bar, highlight, width, height: 230, dpr: 1, pedal });
       assert.ok(shown && shown.first <= bar && bar <= shown.last);
       assert.equal(view.error, null, `bar ${bar} at ${width}px: ${view.error && view.error.stack}`);
     }

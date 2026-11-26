@@ -146,7 +146,7 @@ function prepare(piece) {
  * Build notation for bars [fromBar, toBar] (1-based).
  * Returns { key, clefs: { R, L } (of the first bar), bars: [{ number, numerator, denominator,
  *   clefs: { R, L }, staves: { R: events, L: events } }] }
- * event: { rest, keys, pieces: [{ duration, dots, tieToNext }], startTick, noteIds, tiedFromPrev, wholeBar }
+ * event: { rest, keys, pieces: [{ duration, dots, tieToNext, tick }], startTick, noteIds, tiedFromPrev, wholeBar }
  */
 export function buildNotation(piece, fromBar, toBar) {
   const { bars } = piece;
@@ -185,12 +185,12 @@ export function buildNotation(piece, fromBar, toBar) {
       const pushRest = (from, to) => {
         if (to <= from) return;
         if (from === s0 && to === s1) {
-          events.push({ rest: true, wholeBar: true, pieces: [{ duration: 'w', dots: 0 }], startTick: bar.startTick, noteIds: [] });
+          events.push({ rest: true, wholeBar: true, pieces: [{ duration: 'w', dots: 0, tick: bar.startTick }], startTick: bar.startTick, noteIds: [] });
           return;
         }
         let p = from;
         for (const piece of splitDuration(from - s0, to - from, beatUnits)) {
-          events.push({ rest: true, pieces: [{ duration: piece.duration, dots: piece.dots }], startTick: p * unit, noteIds: [] });
+          events.push({ rest: true, pieces: [{ duration: piece.duration, dots: piece.dots, tick: p * unit }], startTick: p * unit, noteIds: [] });
           p += piece.units;
         }
       };
@@ -199,7 +199,12 @@ export function buildNotation(piece, fromBar, toBar) {
         pushRest(pos, c.start);
         const next = i + 1 < chords.length ? chords[i + 1].start : s1;
         const end = Math.max(c.start + 1, Math.min(c.end, next, s1));
-        const pieces = splitDuration(c.start - s0, end - c.start, beatUnits).map((p, k, all) => ({ duration: p.duration, dots: p.dots, tieToNext: k < all.length - 1 }));
+        let at = c.start;
+        const pieces = splitDuration(c.start - s0, end - c.start, beatUnits).map((p, k, all) => {
+          const tick = at * unit;
+          at += p.units;
+          return { duration: p.duration, dots: p.dots, tieToNext: k < all.length - 1, tick };
+        });
         const ev = { rest: false, keys: c.keys, pieces, startTick: c.startTick, noteIds: c.ids, tiedFromPrev: !!c.tiedFromPrev };
         events.push(ev);
         pos = end;
