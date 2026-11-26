@@ -3,3 +3,12 @@ node_modules/
 Thumbs.db
 *.log
 .claude/settings.local.json
+
+# Personal sheet music: copyrighted scores stay on this computer.
+# Put your own pieces in my-pieces/ (the app lists them, git ignores them).
+/my-pieces/
+/PROMPT.md
+/la la land x up.pdf
+/la-la-land-x-up.mscz
+/lalaland-up-1.mid
+/score-source/
