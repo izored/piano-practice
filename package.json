@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local Web MIDI piano practice app: wait mode, falling notes, hands and bar loops for any MIDI file.",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/izored/piano-practice.git"
+  },
+  "homepage": "https://izored.github.io/piano-practice/",
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/",

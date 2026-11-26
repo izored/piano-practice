@@ -122,7 +122,7 @@ async function importFile(file) {
   let e = saveImported(name, data);
   if (!e) {
     e = { id: 'session:' + name, name, source: 'session' };
-    showMessage('Opened for this session only', 'Browser storage is full. To keep it, copy the file into the pieces/ folder.');
+    showMessage('Opened for this session only', 'Browser storage is full. To keep it, copy the file into the my-pieces/ folder.');
   }
   await refreshLibrary();
   if (e.source === 'session') $('pieceSelect').append(new Option(name + ' (this session)', e.id));
@@ -565,14 +565,19 @@ $('helpBtn').addEventListener('click', () => {
 
 // v0.1 kept every piece in pieces/ (id "file:x.mid"); personal pieces now live in my-pieces/ ("mine:x.mid").
 function migrateMovedPiece() {
-  const old = settings.piece;
-  if (!old || !old.startsWith('file:') || library.some((p) => p.id === old)) return;
-  const moved = library.find((p) => p.id === 'mine:' + old.slice(5));
-  if (!moved) return;
-  const cfg = store.get('pp.piece.' + old, null);
-  if (cfg && !store.get('pp.piece.' + moved.id, null)) store.set('pp.piece.' + moved.id, cfg);
-  settings.piece = moved.id;
-  saveSettings();
+  for (const p of library) {
+    if (p.source !== 'mine') continue;
+    const oldId = 'file:' + p.id.slice(5);
+    if (library.some((q) => q.id === oldId)) continue; // still a demo with that name
+    for (const prefix of ['pp.piece.', 'pp.stats.']) {
+      const cfg = store.get(prefix + oldId, null);
+      if (cfg && !store.get(prefix + p.id, null)) store.set(prefix + p.id, cfg);
+    }
+    if (settings.piece === oldId) {
+      settings.piece = p.id;
+      saveSettings();
+    }
+  }
 }
 
 function clamp(v, lo, hi) {
@@ -588,7 +593,7 @@ async function start() {
   migrateMovedPiece();
   const first = library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
-  else showMessage('No pieces yet', 'Put .mid files in the pieces/ folder, or click Open MIDI…');
+  else showMessage('No pieces yet', 'Put .mid files in the my-pieces/ folder, or click Open MIDI…');
   requestAnimationFrame(frame);
 }
 

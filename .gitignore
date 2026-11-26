@@ -12,3 +12,7 @@ Thumbs.db
 /la-la-land-x-up.mscz
 /lalaland-up-1.mid
 /score-source/
+# pieces/ only holds the demo pieces; anything else dropped there stays local.
+/pieces/*
+!/pieces/demo-*.mid
+!/pieces/index.json

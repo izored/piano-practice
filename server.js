@@ -74,9 +74,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(400).end();
     return;
   }
+  if (rel.includes('\0')) {
+    res.writeHead(400).end(); // fs.stat throws on NUL bytes
+    return;
+  }
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.normalize(path.join(ROOT, rel));
-  if (!file.startsWith(ROOT + path.sep) || /[\\/]\.(git|claude)([\\/]|$)/.test(file)) {
+  // Windows paths are case-insensitive: block .GIT as well as .git
+  if (!file.startsWith(ROOT + path.sep) || /[\\/]\.(git|claude)([\\/]|$)/i.test(file)) {
     res.writeHead(403).end();
     return;
   }

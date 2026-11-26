@@ -85,11 +85,12 @@ const warm = piece({
   den: 4,
   rh: part([
     'C5:1 D5:1 E5:1', 'F5:1 G5:1 F5:1', 'E5:1 D5:1 C5:1', 'C5:3',
-    'E5+G5:1 D5+F5:1 C5+E5:1', 'D5+F5:1 E5+G5:1 F5+A5:1', 'G5:1 F5:1 D5:1', 'C5+E5+G5:3',
+    'E5+G5:1 D5+F5:1 C5+E5:1', 'D5+F5:1 E5+G5:1 D5+F5:1', 'G5:1 F5:1 D5:1', 'C5+E5+G5:3',
   ], 3, 80),
+  // both hands stay in the five-finger C position (RH C5-G5, LH C3-G3)
   lh: part([
     'C3:1 D3:1 E3:1', 'F3:1 G3:1 F3:1', 'E3:1 D3:1 C3:1', 'C3:3',
-    'C3+G3:3', 'F2+C3:3', 'G2+D3:3', 'C3+G3:3',
+    'C3+G3:3', 'D3+F3:3', 'D3+G3:3', 'C3+G3:3',
   ], 3, 62),
 });
 

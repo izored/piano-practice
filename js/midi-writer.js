@@ -104,8 +104,10 @@ const utf8 = (s) => [...new TextEncoder().encode(String(s))];
 export function noteEvents(notes, channel = 0, shift = 0) {
   const events = [];
   for (const n of notes) {
-    events.push({ tick: n.startTick - shift, type: 'on', channel, pitch: n.pitch, velocity: n.velocity ?? 80 });
-    events.push({ tick: n.endTick - shift, type: 'off', channel, pitch: n.pitch });
+    const start = Math.round(n.startTick - shift);
+    const end = Math.max(start + 1, Math.round(n.endTick - shift)); // offs sort before ons: keep length > 0
+    events.push({ tick: start, type: 'on', channel, pitch: n.pitch, velocity: n.velocity ?? 80 });
+    events.push({ tick: end, type: 'off', channel, pitch: n.pitch });
   }
   return events;
 }
