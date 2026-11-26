@@ -11,6 +11,7 @@ export class KeyFilter {
     this.down = new Map(); // pitch -> { channel, time } of the note-on we passed on
     this.copies = new Map(); // pitch -> Set of channels whose copy we swallowed
     this.duplicates = 0; // how many copies we swallowed (to tell the player why)
+    this.lastDuplicate = 0; // when the last copy came (performance.now)
   }
 
   /** A note-on: true if it is a real key press, false if it is a copy on another channel. */
@@ -20,6 +21,7 @@ export class KeyFilter {
       if (!this.copies.has(pitch)) this.copies.set(pitch, new Set());
       this.copies.get(pitch).add(channel);
       this.duplicates++;
+      this.lastDuplicate = time;
       return false;
     }
     this.down.set(pitch, { channel, time });
@@ -44,6 +46,8 @@ export class KeyFilter {
   clear() {
     this.down.clear();
     this.copies.clear();
+    this.duplicates = 0;
+    this.lastDuplicate = 0;
   }
 }
 

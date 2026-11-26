@@ -215,7 +215,7 @@ Use a USB cable (Bluetooth MIDI often does not appear in Chrome on Windows), all
 
 ## Piano and MIDI FAQ
 
-Answers learned while connecting a Dynatone DSP-105 to a Windows PC. They apply to most digital pianos.
+Answers learned while connecting a Dynatone DSP-105 to a Windows PC. Many apply to other digital pianos too; menus and channel numbers differ between models, so check your piano's manual.
 
 **Do I need a driver?** Usually not. A piano that says *USB MIDI* or *class compliant* works with Windows' own driver.
 In Device Manager it shows up under *Sound, video and game controllers* or *Software components*.
@@ -226,22 +226,23 @@ USB-C), not the flat **USB memory / USB to Device** port, which is for USB stick
 cable plugged in.
 
 **Windows calls it "2- DYNATONE Digital Piano" now.** Windows numbers a device again when you plug it into another USB
-port. Piano Practice treats it as the same piano. Old entries can pile up as hidden "ghost" devices in Device Manager;
-they are harmless.
+port. Piano Practice treats it as the same piano. Old entries pile up as hidden "ghost" devices; if ports stop
+appearing, open Device Manager › View › Show hidden devices and remove the greyed-out entries of your piano.
 
 **Help shows no messages when I press keys.** First make sure you are pressing keys while you watch the list. If it stays
-empty, another program has the piano's port: close DAWs (Studio Pro / Studio One, Fender Studio Pro…), piano apps and
+empty, another program has the piano's port: close DAWs (Fender Studio Pro, formerly Studio One…), piano apps and
 other browser tabs that use MIDI, then click *Retry*.
 
-**Every key shows twice in Help, on ch 1 and ch 2.** The piano's **Dual / Layer** voice is on: the piano sends the main
-voice on channel 1 and the layer on channel 2. Piano Practice counts each key once, so you can leave it, or press the
+**Every key shows twice in Help, on two channels.** The piano's **Dual / Layer** voice is on: the piano sends the main
+voice on one channel and the layer on another (on the Dynatone, channel 1 and channel 2). Piano Practice counts each key once, so you can leave it, or press the
 Dual / Layer button to turn it off.
 
-**The lower half of the keyboard shows a different channel (ch 3).** That is the **Split** voice. Piano Practice listens
+**The lower half of the keyboard shows a different channel.** That is the **Split** voice (channel 3 on the Dynatone). Piano Practice listens
 to every channel, so both halves work. (In a DAW set to channel 1 only, the lower half would go silent.)
 
 **Should Local Control be on or off?** On. You want to hear your piano while you practise. Local Control *off* only makes
-sense when you play a DAW's virtual instruments from the keys. On many Dynatone models it is *SETUP* + the highest key.
+sense when you play a DAW's virtual instruments from the keys. On some Dynatone models it is *SETUP* + the highest key;
+check your manual.
 
 **Do I need ASIO4ALL or other audio drivers?** No. Piano Practice uses only MIDI. Audio drivers, sample rates, buffer
 sizes and the Windows microphone privacy switch matter for recording or playing a DAW's sound, not here.
@@ -252,7 +253,7 @@ piano can crackle, and MIDI has no such problem.
 
 **The speakers crackle.** Audio programs that add virtual sound devices (for example game headset software) can take over
 the outputs; remove or disable them and pick your real headphones or speakers in Windows. A *Balanced* power plan can
-also cause dropouts on some PCs; *High* or *Ultimate performance* avoids that.
+also cause dropouts on some PCs; the *High performance* plan may help.
 
 ## Privacy
 

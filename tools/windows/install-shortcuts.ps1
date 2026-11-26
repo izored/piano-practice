@@ -20,7 +20,7 @@ $startup = [Environment]::GetFolderPath('Startup')
 if ($Into) { New-Item -ItemType Directory -Force $Into | Out-Null; $programs = $desktop = $startup = $Into }
 $links = @{
   Menu    = Join-Path $programs 'Piano Practice.lnk'
-  Desktop = Join-Path $desktop 'Piano Practice.lnk'
+  Desktop = Join-Path $desktop $(if ($Into) { 'Piano Practice (desktop).lnk' } else { 'Piano Practice.lnk' })
   Server  = Join-Path $startup 'Piano Practice Server.lnk'
   Open    = Join-Path $startup $(if ($Into) { 'Piano Practice (sign-in).lnk' } else { 'Piano Practice.lnk' })
 }

@@ -1193,22 +1193,65 @@ function unlockAudio() {
 for (const t of UNLOCK) window.addEventListener(t, unlockAudio);
 // release everything on the piano when the tab is hidden or closed (the loop stops then)
 // Background tabs get no animation frames and slow timers; a worker keeps the clock going.
+// It ticks fast only while something plays, and slowly (to notice a new note) otherwise.
 let ticker = null;
+function busyInBackground() {
+  return !!(listen || takePlay || (engine && isPlay() && !engine.paused && !engine.done) || (engine && !isPlay() && accomp.notes.length));
+}
+function backgroundTick() {
+  tick(performance.now(), 0.25);
+  if (ticker) ticker.rate(busyInBackground() ? 12 : 200);
+}
+function startIntervalTicker() {
+  let id = null, ms = 0;
+  ticker = {
+    rate(r) {
+      if (r === ms) return;
+      ms = r;
+      clearInterval(id);
+      id = setInterval(backgroundTick, r);
+    },
+    stop: () => clearInterval(id),
+  };
+  ticker.rate(12);
+}
 function startTicker() {
   if (ticker) return;
   try {
-    const src = 'const t = setInterval(() => postMessage(0), 12);';
+    const src = 'let t; onmessage = (e) => { clearInterval(t); t = setInterval(() => postMessage(0), e.data); };';
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    w.onmessage = () => tick(performance.now(), 0.25);
-    ticker = { stop: () => w.terminate() };
+    let ms = 0;
+    w.onmessage = backgroundTick;
+    w.onerror = () => {
+      w.terminate();
+      ticker = null;
+      startIntervalTicker();
+    };
+    ticker = {
+      rate(r) {
+        if (r !== ms) w.postMessage((ms = r));
+      },
+      stop: () => w.terminate(),
+    };
+    ticker.rate(12);
   } catch {
-    const id = setInterval(() => tick(performance.now(), 0.25), 15);
-    ticker = { stop: () => clearInterval(id) };
+    startIntervalTicker();
   }
 }
 function stopTicker() {
   if (ticker) ticker.stop();
   ticker = null;
+}
+
+/** Stop everything that plays: used when the window is hidden (setting off) or frozen by the browser. */
+function stopAllPlayback() {
+  stopListen();
+  stopTake();
+  if (isPlay() && engine && !engine.paused) {
+    engine.pause();
+    syncControls();
+  }
+  stopSound();
 }
 
 if (document.addEventListener) {
@@ -1218,13 +1261,12 @@ if (document.addEventListener) {
       return;
     }
     if (settings.background) return startTicker(); // keep playing (Settings > Playback)
-    stopListen();
-    stopTake();
-    if (isPlay() && engine && !engine.paused) {
-      engine.pause();
-      syncControls();
-    }
-    stopSound();
+    stopAllPlayback();
+  });
+  // Chrome can freeze a hidden tab (Energy Saver): stop cleanly so no note stays on at the piano
+  document.addEventListener('freeze', () => {
+    stopTicker();
+    stopAllPlayback();
   });
 }
 window.addEventListener('pagehide', () => sound.allOff(true));
@@ -1469,7 +1511,7 @@ function renderMidiStatus() {
   pill.className = 'pill ' + cls;
   $('retryBtn').hidden = midi.status === 'connected';
   $('helpStatus').textContent = (HELP_TEXT[midi.status] || '') + (midi.error ? `\n${midi.error}` : '') +
-    (keys.duplicates ? '\nYour piano sends each key twice (on two channels): a Dual / Layer voice is on. Piano Practice counts each key once.' : '');
+    (keys.lastDuplicate && performance.now() - keys.lastDuplicate < 60000 ? '\nYour piano sends each key twice (on two channels): a Dual / Layer voice is on. Piano Practice counts each key once.' : '');
   renderDevices();
 }
 
@@ -1530,7 +1572,15 @@ window.addEventListener('beforeinstallprompt', (e) => {
   installEvent = e;
   renderInstall();
 });
+/** The offline copy (service worker) is for the installed app only: a normal tab never gets one. */
+function registerOffline() {
+  if ('serviceWorker' in navigator && globalThis.isSecureContext && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
 window.addEventListener('appinstalled', () => {
+  registerOffline();
   installEvent = null;
   renderInstall();
   toast('Piano Practice is installed: open it from the Start menu or the desktop icon.');
@@ -1735,9 +1785,7 @@ async function start() {
     renderMidiStatus();
     midi.init(settings.device);
   }
-  if ('serviceWorker' in navigator && globalThis.isSecureContext && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  if (isStandalone()) registerOffline(); // only the installed app keeps an offline copy
   await refreshLibrary();
   migrateMovedPiece();
   const wanted = link.piece && library.find((p) => p.name.toLowerCase() === link.piece.toLowerCase());
