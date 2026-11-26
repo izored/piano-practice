@@ -121,3 +121,36 @@ export function pedalEventsIn(events, from, to) {
   for (const [controller, value] of down) if (value >= 64) out.push({ tick: to, controller, value: 0 });
   return out;
 }
+
+/**
+ * How long each note keeps ringing under the pedal: Map(noteId -> tick). A note caught by the
+ * pedal (still sounding when the pedal is down) rings until the pedal comes up, or until the same
+ * key is played again (which cuts the old sound). Notes not caught by the pedal are left out.
+ */
+export function ringEnds(piece, intervals) {
+  const out = new Map();
+  if (!intervals.length) return out;
+  const nextSame = new Map(); // note id -> start of the next note of the same pitch
+  const lastByPitch = new Map();
+  for (let i = piece.notes.length - 1; i >= 0; i--) {
+    const n = piece.notes[i];
+    if (lastByPitch.has(n.pitch)) nextSame.set(n.id, lastByPitch.get(n.pitch));
+    lastByPitch.set(n.pitch, n.startTick);
+  }
+  let k = 0;
+  for (const n of piece.notes) {
+    // the pedal interval in force when the key is released
+    while (k < intervals.length && intervals[k].up <= n.startTick) k++;
+    let iv = null;
+    for (let j = k; j < intervals.length && intervals[j].down < n.endTick; j++) {
+      if (intervals[j].up > n.endTick) {
+        iv = intervals[j];
+        break;
+      }
+    }
+    if (!iv) continue;
+    const end = Math.min(iv.up, nextSame.has(n.id) ? nextSame.get(n.id) : Infinity);
+    if (end > n.endTick) out.set(n.id, end);
+  }
+  return out;
+}

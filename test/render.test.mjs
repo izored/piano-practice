@@ -47,6 +47,7 @@ test('keyboard and waterfall render without errors across the piece', () => {
         rangeStart: e.rangeStart, rangeEnd: e.rangeEnd, names: true, loop: true, now: 100, sounding: new Set([72]),
         noteState: (n) => ['done', 'ontime', 'early', 'late', 'missed', 'current', null][n.id % 7],
         feedback: [{ pitch: 72, text: 'early 80 ms', color: '#fff', t: 50 }, { pitch: 200, text: 'x', color: '#f00', t: 50 }],
+        pedal: { intervals: [{ down: 30, up: 3840 }], suggested: true, laneX: 1566, laneW: 34, ring: new Map(piece.notes.slice(0, 20).map((x) => [x.id, x.endTick + 600])), maxRing: 2400 },
       });
       drawKeyboard(kb.ctx, layout, 1600, 200, {
         targets: e.step ? e.step.handOf : new Map(), good: e.fresh, wrong: e.wrongHeld, held: e.held, flashes: new Map([[30, 0]]), preferFlats: true, now: 100,

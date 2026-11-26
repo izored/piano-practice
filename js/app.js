@@ -11,7 +11,7 @@ import { exportBars, exportRecording, safeFileName } from './export.js';
 import { SheetView } from './notation-view.js';
 import { renderMarkdown } from './markdown.js';
 import { KeyFilter, sameDevice } from './key-filter.js';
-import { effectivePedal, pedalEventsIn } from './pedal.js';
+import { effectivePedal, pedalEventsIn, ringEnds } from './pedal.js';
 import { VERSION } from './version.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
@@ -39,6 +39,8 @@ let feedback = []; // floating "early / late" labels in play-along
 let tracker = new PassTracker(EMPTY()); // per-bar stats for the current piece
 let pedalInfo = { events: [], intervals: [], suggested: false }; // the sustain pedal of this piece (as written / suggested / none)
 let footPedal = false; // your own sustain pedal, from the piano
+let pedalRing = new Map(); // note id -> tick until which it rings under the pedal
+let maxRing = 0;
 const PEDAL_LANE = 34; // px at the right of the falling notes and keyboard, when the piece has a pedal
 const pedalLaneW = () => (pedalInfo.intervals.length ? PEDAL_LANE : 0);
 
@@ -56,7 +58,7 @@ function pedalWanted(tick) {
 }
 
 function pedalView() {
-  return { intervals: pedalInfo.intervals, suggested: pedalInfo.suggested, laneX: layout.width, laneW: pedalLaneW() };
+  return { intervals: pedalInfo.intervals, suggested: pedalInfo.suggested, laneX: layout.width, laneW: pedalLaneW(), ring: pedalRing, maxRing };
 }
 
 function pedalKey(tick, appDown) {
@@ -578,6 +580,9 @@ function pedalMode() {
 function refreshPedal() {
   if (!piece) return;
   pedalInfo = effectivePedal(piece, pedalMode());
+  pedalRing = ringEnds(piece, pedalInfo.intervals);
+  maxRing = 0;
+  for (const n of piece.notes) if (pedalRing.has(n.id)) maxRing = Math.max(maxRing, pedalRing.get(n.id) - n.startTick);
   const sel = $('pedalSelect');
   const written = piece.pedalEvents.some((e) => e.controller === 64);
   if (sel.options && sel.options[0]) sel.options[0].textContent = written ? 'Pedal as written' : 'Pedal as written (none in this file)';

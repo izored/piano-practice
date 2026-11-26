@@ -71,3 +71,15 @@ test('La La Land x Up: about one change per bar, held over the tied chords, none
   assert.ok(!bars.includes(16) && !bars.includes(21), 'bar 16 is a tied chord, bar 21 has no left hand');
   assert.ok(iv.some((i) => barOf(i.down) === 15 && barOf(i.up - 1) === 16), 'held through the tied chord of bars 15-16');
 });
+
+test('notes caught by the pedal ring until it lifts, or until the same key is struck again', async () => {
+  const { ringEnds } = await import('../js/pedal.js');
+  const notes = [
+    { id: 0, pitch: 60, startTick: 0, endTick: 200 }, // caught: rings to 960
+    { id: 1, pitch: 64, startTick: 240, endTick: 400 }, // same: rings to 960
+    { id: 2, pitch: 60, startTick: 480, endTick: 600 }, // C again at 480: cuts note 0 there; this one rings to 960
+    { id: 3, pitch: 67, startTick: 1000, endTick: 1100 }, // no pedal: no ring
+  ];
+  const ring = ringEnds({ notes }, [{ down: 30, up: 960 }]);
+  assert.deepEqual([...ring], [[0, 480], [1, 960], [2, 960]]);
+});

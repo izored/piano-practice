@@ -10,7 +10,8 @@ import { noteName } from './piece.js';
  *   noteState(note) -> 'current' | 'done' | 'ontime' | 'early' | 'late' | 'missed' | null,
  *   sounding: Set of pitches playing right now (Listen), names: boolean,
  *   feedback: [{ pitch, text, color, t }], now,
- *   pedal: { intervals: [{ down, up }], suggested, laneX, laneW }  (sustain pedal blocks in a lane at the right)
+ *   pedal: { intervals: [{ down, up }], suggested, laneX, laneW,  (sustain pedal blocks in a lane at the right)
+ *            ring: Map(noteId -> tick), maxRing }  (notes that keep ringing under the pedal: a faint tail)
  * }
  */
 export function drawWaterfall(ctx, w, h, v) {
@@ -103,13 +104,15 @@ export function drawWaterfall(ctx, w, h, v) {
 
   // notes
   const notes = piece.notes;
-  const from = firstAtOrAfter(notes, clock - piece.maxNoteTicks - 1);
+  const ring = v.pedal && v.pedal.ring;
+  const from = firstAtOrAfter(notes, clock - Math.max(piece.maxNoteTicks, (v.pedal && v.pedal.maxRing) || 0) - 1);
   const fs = Math.max(9, Math.min(13, layout.W * 0.36));
   const stateOf = v.noteState || (() => null);
   for (let i = from; i < notes.length; i++) {
     const n = notes[i];
     if (n.startTick > topTick) break;
-    if (n.endTick < clock) continue;
+    const ringEnd = ring ? ring.get(n.id) : undefined;
+    if (Math.max(n.endTick, ringEnd || 0) < clock) continue;
     const k = layout.key(n.pitch);
     if (!k) continue;
     const practised = v.hands.has(n.hand);
@@ -129,6 +132,18 @@ export function drawWaterfall(ctx, w, h, v) {
     else if (state === 'ontime') color = COLORS.ok;
     else if (state === 'early' || state === 'late') (color = COLORS.ok), (alpha = 0.6);
     else if (state === 'missed') alpha = 0.25;
+
+    // the note rings on under the pedal: a faint, narrower tail (you may lift your finger)
+    if (ringEnd > n.endTick) {
+      const t1 = y(n.endTick);
+      const t0 = Math.max(0, y(ringEnd));
+      if (t1 - t0 > 1) {
+        ctx.globalAlpha = practised ? 0.26 : 0.1;
+        ctx.fillStyle = COLORS[n.hand];
+        roundRect(ctx, x + nw * 0.28, t0, nw * 0.44, t1 - t0, Math.min(3, nw * 0.2));
+        ctx.fill();
+      }
+    }
 
     ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
