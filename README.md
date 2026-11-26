@@ -40,9 +40,10 @@ Port taken? In PowerShell: `$env:PORT=8766; npm start`.
 
 ## Your own pieces
 
-Put `.mid` files in the **`my-pieces/`** folder (git-ignored, so scores you don't own the rights to are never
-published) and reload the page, or click **Open MIDI…** in the app. *Hands…* sets which part is which hand.
-A PDF with the same name gets a *PDF* button. See [Your own pieces](docs/GUIDE.md#your-own-pieces).
+When you run the app yourself, put `.mid` files in the **`my-pieces/`** folder (git-ignored, so scores you don't
+own the rights to are never published) and reload the page. In the online version, or anywhere, click
+**Open MIDI…** (or drop a file): it is kept in your browser. *Hands…* sets which part is which hand.
+With the local server, a PDF with the same name gets a *PDF* button. See [Your own pieces](docs/GUIDE.md#your-own-pieces).
 
 ## Piano not showing up?
 
@@ -86,5 +87,6 @@ License, or (at your option) any later version. See [LICENSE](LICENSE).
 In short: anyone may use, study, change and share this app. If you share a changed version, you must
 share its source code too, under the same licence, for free.
 
-Third-party: [VexFlow](https://github.com/0xfe/vexflow) 4.2.5, MIT licence (`vendor/vexflow/LICENSE`).
+Third-party: [VexFlow](https://github.com/0xfe/vexflow) 4.2.5, MIT licence (`vendor/vexflow/LICENSE`), with the
+embedded Bravura music font, © Steinberg Media Technologies GmbH, SIL Open Font License 1.1 (`vendor/vexflow/BRAVURA-OFL.txt`).
 The demo pieces are public-domain melodies in simple arrangements made for this project.

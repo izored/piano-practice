@@ -111,7 +111,7 @@ The sheet shows a line of bars around the bar you are in. It is drawn from the p
 piece, but it is a **simplified transcription**: one voice per hand (a note held under moving notes of the same hand is shortened), notes quantised to 32nds, no triplets, fingering or dynamics.
 Untick *Sheet* to get more room for the falling notes.
 
-If a PDF with the same name sits next to the piece (for example `my-pieces/song.mid` and `my-pieces/song.pdf`),
+When you run the app yourself and a PDF with the same name sits next to the piece (for example `my-pieces/song.mid` and `my-pieces/song.pdf`),
 a **PDF** button opens it. To jump to the right page, add `my-pieces/song.json` with the first bar of each page:
 
 ```
@@ -120,8 +120,8 @@ a **PDF** button opens it. To jump to the right page, add `my-pieces/song.json` 
 
 ## Your own pieces
 
-- Put `.mid` files in the **`my-pieces/`** folder and reload the page. This folder is never published: keep scores you don't own the rights to there.
-- Or click **Open MIDI…** or drop a file on the page. It is kept in this browser.
+- When you run the app yourself (`npm start`), put `.mid` files in the **`my-pieces/`** folder and reload the page. This folder is never published: keep scores you don't own the rights to there.
+- Or, also in the online version, click **Open MIDI…** or drop a file on the page. It is kept in this browser.
 - **Hands…** sets which part of the file is which hand. Files with two or more tracks get one part per track (the higher one is the right hand); one track with several channels uses the channels; one track with one channel is split at a pitch you choose.
 
 Where to get MIDI files: in MuseScore, *File → Export → MIDI*. From a PDF you need a MIDI or MusicXML version
@@ -152,7 +152,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 | `←` `→` | back one note / skip one note (wait mode) |
 | `L` | loop on / off |
 | `M` | metronome on / off |
-| `[` `]` | tempo −5% / +5% |
+| `[` `]` (or `-` `+`) | tempo −5% / +5% |
 
 ## Troubleshooting
 

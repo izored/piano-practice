@@ -1413,7 +1413,7 @@ const HELP_TEXT = {
   idle: 'Starting…',
   requesting: 'Chrome should be asking for permission to use MIDI devices. Click Allow.',
   unsupported: 'This browser has no Web MIDI. Open the app in Chrome or Edge.',
-  insecure: 'Web MIDI only works on http://localhost or https. Start the server (npm start) and open http://localhost:8765.',
+  insecure: 'Web MIDI only works on https or http://localhost. Use the online app, or start the server (npm start) and open http://localhost:8765.',
   denied: 'MIDI permission was refused. Allow it in site settings (icon left of the address bar), then reload the page.',
   'no-devices': 'Chrome has MIDI access but sees no input devices. Check the cable, that the piano is on, and the steps below.',
   disconnected: 'The piano was connected but has gone away. Check the cable and power; it reconnects automatically.',
