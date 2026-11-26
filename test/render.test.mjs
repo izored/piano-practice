@@ -44,7 +44,9 @@ test('keyboard and waterfall render without errors across the piece', () => {
       if (s) for (const p of s.pitches) e.noteOn(p);
       drawWaterfall(wf.ctx, 1600, 600, {
         piece, layout, clock: e.clock, pxPerTick: 0.3, hands: new Set(['R']),
-        rangeStart: e.rangeStart, rangeEnd: e.rangeEnd, step: e.step, doneBefore: e.step ? e.step.tick : e.rangeEnd, names: true, loop: true,
+        rangeStart: e.rangeStart, rangeEnd: e.rangeEnd, names: true, loop: true, now: 100, sounding: new Set([72]),
+        noteState: (n) => ['done', 'ontime', 'early', 'late', 'missed', 'current', null][n.id % 7],
+        feedback: [{ pitch: 72, text: 'early 80 ms', color: '#fff', t: 50 }, { pitch: 200, text: 'x', color: '#f00', t: 50 }],
       });
       drawKeyboard(kb.ctx, layout, 1600, 200, {
         targets: e.step ? e.step.handOf : new Map(), good: e.fresh, wrong: e.wrongHeld, held: e.held, flashes: new Map([[30, 0]]), preferFlats: true, now: 100,

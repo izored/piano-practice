@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { loadPiece, noteName, barIndexAt, RIGHT, LEFT, OFF, SPLIT } from './piece.js';
 import { WaitEngine } from './wait-mode.js';
+import { PlayAlongEngine } from './play-along.js';
 import { MidiInput } from './midi-input.js';
-import { KeyLayout, drawKeyboard } from './keyboard.js';
+import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
+import { Sound } from './sound.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
 
 const $ = (id) => document.getElementById(id);
-const DEFAULTS = { hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2, device: null, piece: null };
+const DEFAULTS = {
+  mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
+  metronome: false, device: null, piece: null,
+};
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
 const saveSettings = () => store.set('pp.settings', settings);
 
@@ -15,13 +20,16 @@ let library = [];
 let entry = null;
 let bytes = null;
 let piece = null;
-let engine = null;
+let engine = null; // WaitEngine or PlayAlongEngine
 let pieceCfg = {};
 let snapOffset = 0; // smooths the jump when you play ahead of the cursor
 const held = new Set();
-const flashes = new Map();
+const flashes = new Map(); // pitch -> time of a wrong key (fades red)
+const goodFlashes = new Map(); // pitch -> time of a hit in play-along (fades green)
+let feedback = []; // floating "early / late" labels in play-along
 const layout = new KeyLayout();
 const midi = new MidiInput();
+const sound = new Sound();
 
 // ---------- canvases ----------
 
@@ -81,6 +89,7 @@ async function openEntry(e) {
 function setPiece(e, data) {
   const cfg = store.get('pp.piece.' + e.id, {});
   const p = loadPiece(data, { name: e.name, handMap: cfg.handMap, splitPitch: cfg.splitPitch ?? 60 });
+  stopSound();
   entry = e;
   bytes = data;
   pieceCfg = cfg;
@@ -90,12 +99,6 @@ function setPiece(e, data) {
   $('pieceSelect').value = e.id;
   document.title = `${e.name} · Piano Practice`;
 
-  engine = new WaitEngine(piece);
-  engine.on('wrong', ({ pitch }) => flashes.set(pitch, performance.now()));
-  engine.on('step', (r) => (snapOffset += r.jump));
-  engine.on('loop', () => (snapOffset = 0));
-  engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
-
   const n = piece.bars.length;
   $('fromBar').max = $('toBar').max = n;
   $('barTotal').textContent = n;
@@ -103,7 +106,7 @@ function setPiece(e, data) {
   $('fromBar').value = from;
   $('toBar').value = clamp(cfg.to ?? n, from, n);
   applyKeyRange();
-  configure();
+  makeEngine();
 }
 
 function savePieceCfg() {
@@ -129,10 +132,35 @@ async function importFile(file) {
   setPiece(e, data);
 }
 
-// ---------- practice ----------
+// ---------- practice engines ----------
 
 function handsSet() {
   return new Set(settings.hands.split(''));
+}
+
+const isPlay = () => settings.mode === 'play';
+
+/** Create the engine for the current mode and piece. */
+function makeEngine() {
+  if (!piece) return;
+  stopSound();
+  if (isPlay()) {
+    engine = new PlayAlongEngine(piece);
+    engine.on('result', onPlayResult);
+    engine.on('wrong', ({ pitch }) => {
+      flashes.set(pitch, performance.now());
+      addFeedback(pitch, '×', COLORS.bad);
+    });
+    engine.on('pass', onPass);
+    engine.on('done', () => showMessage('End of the range', 'Press Space or Start to play it again.'));
+  } else {
+    engine = new WaitEngine(piece);
+    engine.on('wrong', ({ pitch }) => flashes.set(pitch, performance.now()));
+    engine.on('step', (r) => (snapOffset += r.jump));
+    engine.on('loop', () => (snapOffset = 0));
+    engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
+  }
+  configure();
 }
 
 function configure() {
@@ -146,14 +174,42 @@ function configure() {
   pieceCfg.from = from;
   pieceCfg.to = to;
   savePieceCfg();
+  stopSound();
   engine.configure({ hands: handsSet(), fromBar: from, toBar: to, loop: settings.loop, tempo: settings.tempo / 100, strict: settings.strict });
+  if (isPlay()) engine.pause();
   snapOffset = 0;
+  feedback = [];
   hideMessage();
-  if (!engine.steps.length) {
+  const empty = isPlay() ? !engine.expected.length : !engine.steps.length;
+  if (empty) {
     const who = settings.hands === 'R' ? 'right hand' : settings.hands === 'L' ? 'left hand' : 'either hand';
     showMessage(`No notes for the ${who} in bars ${from}–${to}`, 'Pick another bar range or hand.');
+  } else if (isPlay()) {
+    showMessage('Play-along', 'Press Space or Start. One bar of clicks counts you in.');
   }
   syncControls();
+}
+
+function onPlayResult({ note, kind, offsetMs }) {
+  if (kind === 'missed') return;
+  const now = performance.now();
+  goodFlashes.set(note.pitch, now);
+  const label = kind === 'ontime' ? 'on time' : `${kind} ${Math.round(Math.abs(offsetMs))} ms`;
+  addFeedback(note.pitch, label, kind === 'ontime' ? COLORS.ok : '#d8dde6');
+}
+
+function addFeedback(pitch, text, color) {
+  feedback.push({ pitch, text, color, t: performance.now() });
+  if (feedback.length > 24) feedback.shift();
+}
+
+function onPass(s) {
+  const pct = s.accuracy == null ? '–' : Math.round(s.accuracy * 100) + '%';
+  let tendency = '';
+  if (s.meanOffsetMs != null && Math.abs(s.meanOffsetMs) >= 25) {
+    tendency = s.meanOffsetMs < 0 ? ` · you tend to rush (${Math.round(-s.meanOffsetMs)} ms early)` : ` · you tend to drag (${Math.round(s.meanOffsetMs)} ms late)`;
+  }
+  toast(`Pass ${s.loop + 1}: ${pct} · ${s.ontime} on time, ${s.early} early, ${s.late} late, ${s.missed} missed, ${s.wrong} wrong${tendency}`);
 }
 
 function applyKeyRange() {
@@ -167,19 +223,70 @@ function applyKeyRange() {
   layout.resize(kbSize.w || kbCanvas.getBoundingClientRect().width);
 }
 
-function noteOn(pitch) {
+function noteOn(pitch, time = performance.now()) {
+  if (sound.isEcho(pitch, time)) return; // the piano repeating a note we sent it
   held.add(pitch);
-  if (engine) engine.noteOn(pitch);
+  if (engine) engine.noteOn(pitch, time);
 }
 
-function noteOff(pitch) {
+function noteOff(pitch, time = performance.now()) {
   held.delete(pitch);
-  if (engine) engine.noteOff(pitch);
+  if (engine) engine.noteOff(pitch, time);
 }
 
 function allOff() {
   held.clear();
   if (engine) engine.allOff();
+}
+
+// ---------- transport (play-along) ----------
+
+function togglePlay() {
+  if (!engine || !isPlay()) return;
+  sound.synth.ensure(); // audio needs a user gesture
+  if (engine.paused) {
+    hideMessage();
+    engine.start();
+  } else {
+    engine.pause();
+    stopSound();
+  }
+  syncControls();
+}
+
+function stopSound() {
+  sound.allOff();
+}
+
+// metronome: a click on every beat while the play-along clock runs (always during the count-in)
+let lastBeatKey = null;
+function metronome() {
+  if (!isPlay() || !engine || engine.paused || engine.done) {
+    lastBeatKey = null;
+    return;
+  }
+  const counting = engine.countingIn;
+  if (!counting && !settings.metronome) {
+    lastBeatKey = null;
+    return;
+  }
+  let key, accent;
+  if (counting) {
+    const bar = piece.bars[engine.options.fromBar - 1];
+    const beat = Math.floor((engine.clock - (engine.rangeStart - engine.countInTicks)) / bar.beatTicks);
+    key = 'c' + beat;
+    accent = beat === 0;
+  } else {
+    const bar = piece.bars[barIndexAt(piece.bars, engine.clock)];
+    const beat = Math.floor((engine.clock - bar.startTick) / bar.beatTicks);
+    key = bar.index + ':' + beat;
+    accent = beat === 0;
+  }
+  if (key !== lastBeatKey) {
+    if (lastBeatKey !== null) sound.click(accent);
+    else if (counting && key === 'c0') sound.click(true);
+    lastBeatKey = key;
+  }
 }
 
 // ---------- drawing ----------
@@ -192,10 +299,25 @@ function frame(now) {
     engine.update(dt, now);
     snapOffset *= Math.exp(-dt * 12);
     if (snapOffset < 1) snapOffset = 0;
+    metronome();
   }
   draw(now);
   updateStatus();
   requestAnimationFrame(frame);
+}
+
+function noteStateFn() {
+  if (isPlay()) {
+    const results = engine.results;
+    return (n) => {
+      const r = results.get(n.id);
+      return r ? r.kind : null;
+    };
+  }
+  const step = engine.step;
+  const doneBefore = step ? step.tick : engine.rangeEnd;
+  const stepIds = new Set(step ? step.notes.map((n) => n.id) : []);
+  return (n) => (stepIds.has(n.id) ? 'current' : n.startTick < doneBefore ? 'done' : null);
 }
 
 function draw(now) {
@@ -207,7 +329,7 @@ function draw(now) {
   const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, clock))];
   const barTicks = bar.endTick - bar.startTick;
   const pxPerTick = (wfSize.h * 0.94) / (settings.lookahead * barTicks);
-  const step = engine.step;
+  feedback = feedback.filter((f) => now - f.t < 900);
   drawWaterfall(wfCtx, wfSize.w, wfSize.h, {
     piece,
     layout,
@@ -216,20 +338,25 @@ function draw(now) {
     hands: handsSet(),
     rangeStart: engine.rangeStart,
     rangeEnd: engine.rangeEnd,
-    step,
-    doneBefore: step ? step.tick : engine.rangeEnd,
+    noteState: noteStateFn(),
     names: settings.names,
     loop: settings.loop,
-  });
-  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, {
-    targets: step ? step.handOf : new Map(),
-    good: engine.fresh,
-    wrong: engine.wrongHeld,
-    held,
-    flashes,
-    preferFlats: piece.preferFlats,
+    feedback,
     now,
   });
+
+  let targets, good, wrong;
+  if (isPlay()) {
+    targets = new Map(engine.dueNotes().map((n) => [n.pitch, n.hand]));
+    good = new Set([...goodFlashes].filter(([, t]) => now - t < 220).map(([p]) => p));
+    wrong = new Set([...flashes].filter(([p, t]) => now - t < 220 && held.has(p)).map(([p]) => p));
+  } else {
+    const step = engine.step;
+    targets = step ? step.handOf : new Map();
+    good = engine.fresh;
+    wrong = engine.wrongHeld;
+  }
+  drawKeyboard(kbCtx, layout, kbSize.w, kbSize.h, { targets, good, wrong, held, flashes, preferFlats: piece.preferFlats, now });
 }
 
 let lastStatus = '';
@@ -237,25 +364,41 @@ function updateStatus() {
   if (!engine) return;
   const clock = Math.max(0, engine.clock - snapOffset);
   const barNo = piece.bars[barIndexAt(piece.bars, clock)].number;
-  const step = engine.step;
   let next = '';
-  if (step) {
-    const parts = [];
-    for (const [hand, cls, label] of [[RIGHT, 'r', 'RH'], [LEFT, 'l', 'LH']]) {
-      const ps = [...step.handOf].filter(([, h]) => h === hand || h === 'B').map(([p]) => p).sort((a, b) => a - b);
-      if (!ps.length) continue;
-      const names = ps.map((p) => `<span class="${engine.fresh.has(p) ? 'good' : cls}">${noteName(p, piece.preferFlats)}</span>`).join(' ');
-      parts.push(`<span class="muted">${label}</span> ${names}`);
+  let progress = '';
+  if (isPlay()) {
+    const s = engine.stats;
+    if (engine.paused && !engine.done) next = '<span class="muted">Paused · Space to start</span>';
+    else if (engine.countingIn) {
+      const bar = piece.bars[engine.options.fromBar - 1];
+      const left = Math.ceil((engine.rangeStart - engine.clock) / bar.beatTicks);
+      next = `<span class="muted">Count-in</span> ${left}`;
+    } else {
+      const acc = engine.accuracy;
+      next = `<span class="good">${s.ontime} on time</span> <span class="muted">·</span> ${s.early} early <span class="muted">·</span> ${s.late} late <span class="muted">·</span> ${s.missed} missed <span class="muted">·</span> <span class="${s.wrong ? 'bad' : ''}">${s.wrong} wrong</span>`;
+      if (acc != null) next += ` <span class="muted">·</span> <b>${Math.round(acc * 100)}%</b>`;
     }
-    next = parts.join('<span class="muted"> · </span>');
-    if (engine.waiting && engine.wrongHeld.size && settings.strict) next += ' <span class="muted">(release the red key)</span>';
-  } else if (engine.steps.length) {
-    next = settings.loop ? '<span class="muted">Range done, looping…</span>' : '<span class="muted">Range done</span>';
+    progress = `${s.total} notes in range${settings.loop ? ` · pass ${engine.loopCount + 1}` : ''}`;
+  } else {
+    const step = engine.step;
+    if (step) {
+      const parts = [];
+      for (const [hand, cls, label] of [[RIGHT, 'r', 'RH'], [LEFT, 'l', 'LH']]) {
+        const ps = [...step.handOf].filter(([, h]) => h === hand || h === 'B').map(([p]) => p).sort((a, b) => a - b);
+        if (!ps.length) continue;
+        const names = ps.map((p) => `<span class="${engine.fresh.has(p) ? 'good' : cls}">${noteName(p, piece.preferFlats)}</span>`).join(' ');
+        parts.push(`<span class="muted">${label}</span> ${names}`);
+      }
+      next = parts.join('<span class="muted"> · </span>');
+      if (engine.waiting && engine.wrongHeld.size && settings.strict) next += ' <span class="muted">(release the red key)</span>';
+    } else if (engine.steps.length) {
+      next = settings.loop ? '<span class="muted">Range done, looping…</span>' : '<span class="muted">Range done</span>';
+    }
+    const s = engine.stats;
+    progress = engine.steps.length
+      ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · wrong keys ${s.wrong}${s.skipped ? ` · skipped ${s.skipped}` : ''}${settings.loop ? ` · loop ${engine.loopCount + 1}` : ''}`
+      : '';
   }
-  const s = engine.stats;
-  const progress = engine.steps.length
-    ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · wrong keys ${s.wrong}${s.skipped ? ` · skipped ${s.skipped}` : ''}${settings.loop ? ` · loop ${engine.loopCount + 1}` : ''}`
-    : '';
   const key = barNo + '|' + next + '|' + progress;
   if (key === lastStatus) return;
   lastStatus = key;
@@ -280,10 +423,20 @@ function hideMessage() {
   $('message').hidden = true;
 }
 
+let toastTimer = null;
+function toast(text, ms = 5000) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+
 // ---------- controls ----------
 
 function syncControls() {
   for (const b of document.querySelectorAll('[data-hands]')) b.setAttribute('aria-pressed', String(b.dataset.hands === settings.hands));
+  for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode));
   $('tempo').value = settings.tempo;
   const bpm = piece ? Math.round((piece.tempoMap.mainBpm(piece.endTick) * settings.tempo) / 100) : null;
   $('tempoLabel').textContent = `${settings.tempo}%` + (bpm ? ` · ${bpm} BPM` : '');
@@ -291,13 +444,27 @@ function syncControls() {
   $('strictChk').checked = settings.strict;
   $('namesChk').checked = settings.names;
   $('fitChk').checked = settings.fit;
+  $('metroChk').checked = settings.metronome;
   $('lookahead').value = settings.lookahead;
+  const play = isPlay();
+  $('playBtn').hidden = !play;
+  $('playBtn').textContent = engine && play && !engine.paused ? '❚❚ Pause' : '▶ Start';
+  $('backBtn').hidden = play;
+  $('skipBtn').hidden = play;
+  $('strictLabel').hidden = play;
 }
 
 function setHands(h) {
   settings.hands = h;
   saveSettings();
   configure();
+}
+
+function setMode(m) {
+  if (settings.mode === m) return;
+  settings.mode = m;
+  saveSettings();
+  makeEngine();
 }
 
 function setTempo(pct) {
@@ -308,6 +475,7 @@ function setTempo(pct) {
 }
 
 for (const b of document.querySelectorAll('[data-hands]')) b.addEventListener('click', () => setHands(b.dataset.hands));
+for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
 $('fromBar').addEventListener('change', configure);
 $('toBar').addEventListener('change', configure);
 $('allBarsBtn').addEventListener('click', () => {
@@ -321,7 +489,7 @@ $('loopChk').addEventListener('change', (e) => {
   saveSettings();
   if (engine) {
     engine.setLoop(settings.loop);
-    if (settings.loop) hideMessage();
+    if (settings.loop && !isPlay()) hideMessage();
   }
 });
 $('tempo').addEventListener('input', (e) => setTempo(Number(e.target.value)));
@@ -337,27 +505,41 @@ $('fitChk').addEventListener('change', (e) => {
 $('strictChk').addEventListener('change', (e) => {
   settings.strict = e.target.checked;
   saveSettings();
-  if (engine) engine.options.strict = settings.strict;
+  if (engine && !isPlay()) engine.options.strict = settings.strict;
 });
 $('namesChk').addEventListener('change', (e) => {
   settings.names = e.target.checked;
   saveSettings();
 });
+$('metroChk').addEventListener('change', (e) => {
+  settings.metronome = e.target.checked;
+  saveSettings();
+  if (settings.metronome) sound.synth.ensure();
+});
+$('playBtn').addEventListener('click', togglePlay);
 $('restartBtn').addEventListener('click', restart);
 $('backBtn').addEventListener('click', () => {
-  if (!engine) return;
+  if (!engine || isPlay()) return;
   engine.back();
   snapOffset = 0;
   hideMessage();
 });
-$('skipBtn').addEventListener('click', () => engine && engine.skip());
+$('skipBtn').addEventListener('click', () => engine && !isPlay() && engine.skip());
 
 function restart() {
   if (!engine) return;
+  stopSound();
   engine.loopCount = 0;
   engine.restart();
   snapOffset = 0;
-  if (engine.steps.length) hideMessage();
+  feedback = [];
+  if (isPlay()) {
+    engine.pause();
+    showMessage('Play-along', 'Press Space or Start. One bar of clicks counts you in.');
+  } else if (engine.steps.length) {
+    hideMessage();
+  }
+  syncControls();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -366,13 +548,18 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || t.closest('dialog')) return;
   if (t.matches('input[type="number"], input[type="text"], select, textarea')) return;
   if (t.matches('input[type="range"]') && k.startsWith('Arrow')) return;
+  if (k === ' ' && t.matches('button')) t.blur(); // Space is the transport, not "click the focused button"
   if (k === 'r' || k === 'R') restart();
+  else if (k === ' ') togglePlay();
   else if (k === 'ArrowLeft') $('backBtn').click();
   else if (k === 'ArrowRight') $('skipBtn').click();
   else if (k === '1') setHands('R');
   else if (k === '2') setHands('L');
   else if (k === '3') setHands('RL');
+  else if (k === 'w' || k === 'W') setMode('wait');
+  else if (k === 'p' || k === 'P') setMode('play');
   else if (k === 'l' || k === 'L') $('loopChk').click();
+  else if (k === 'm' || k === 'M') $('metroChk').click();
   else if (k === '[' || k === '-') setTempo(settings.tempo - 5);
   else if (k === ']' || k === '+' || k === '=') setTempo(settings.tempo + 5);
   else return;
@@ -543,8 +730,8 @@ midi.on('selected', ({ id, name }) => {
   settings.device = id === MidiInput.ALL ? null : name;
   saveSettings();
 });
-midi.on('noteon', ({ pitch }) => noteOn(pitch));
-midi.on('noteoff', ({ pitch }) => noteOff(pitch));
+midi.on('noteon', ({ pitch, time }) => noteOn(pitch, time));
+midi.on('noteoff', ({ pitch, time }) => noteOff(pitch, time));
 midi.on('alloff', allOff);
 midi.on('message', () => {
   if ($('helpDialog').open) $('monitorLog').textContent = midi.monitor.join('\n');

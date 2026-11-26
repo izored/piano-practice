@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Loads the real js/app.js against a minimal fake DOM and drives it: frames, mode switches,
+// simulated piano keys. Catches runtime errors in the UI wiring without a browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const errors = [];
+
+function fakeCtx() {
+  return new Proxy({}, {
+    get: (t, p) => (p in t ? t[p] : () => ({ width: 10 })),
+    set: (t, p, v) => ((t[p] = v), true),
+  });
+}
+
+function el(id = '') {
+  const listeners = {};
+  const e = {
+    id, value: '', checked: false, hidden: false, disabled: false, textContent: '', innerHTML: '', title: '',
+    max: '', min: '', open: false, files: [], style: {}, dataset: {}, cells: [],
+    className: '', children: [],
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    dispatch(type, ev = {}) {
+      for (const fn of listeners[type] || []) {
+        try {
+          fn({ target: e, preventDefault() {}, stopPropagation() {}, ...ev });
+        } catch (err) {
+          errors.push(err);
+        }
+      }
+    },
+    click() { e.dispatch('click'); },
+    append(...c) { e.children.push(...c); },
+    appendChild(c) { e.children.push(c); return c; },
+    replaceChildren(...c) { e.children = c; },
+    remove() {},
+    setAttribute(k, v) { e[k] = v; },
+    getAttribute(k) { return e[k]; },
+    getContext: () => fakeCtx(),
+    getBoundingClientRect: () => ({ width: 1200, height: 400, left: 0, top: 0, right: 1200, bottom: 400 }),
+    setPointerCapture() {},
+    showModal() { e.open = true; },
+    close() { e.open = false; },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    matches: () => false,
+    blur() {},
+    focus() {},
+    scrollIntoView() {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  };
+  return e;
+}
+
+const elements = new Map();
+const byId = (id) => {
+  if (!elements.has(id)) elements.set(id, el(id));
+  return elements.get(id);
+};
+const groups = {
+  '[data-hands]': ['R', 'L', 'RL'].map((h) => Object.assign(el(), { dataset: { hands: h } })),
+  '[data-mode]': ['wait', 'play'].map((m) => Object.assign(el(), { dataset: { mode: m } })),
+};
+let rafCallback = null;
+const winListeners = {};
+const storage = new Map();
+
+globalThis.window = globalThis;
+globalThis.isSecureContext = true;
+globalThis.devicePixelRatio = 1;
+globalThis.addEventListener = (type, fn) => (winListeners[type] ||= []).push(fn);
+globalThis.document = {
+  getElementById: byId,
+  querySelectorAll: (sel) => groups[sel] || [],
+  querySelector: () => null,
+  createElement: () => el(),
+  createElementNS: () => el(),
+  body: el('body'),
+  title: '',
+};
+globalThis.Option = function Option(text, value) {
+  return Object.assign(el(), { text, value });
+};
+globalThis.ResizeObserver = class { observe() {} };
+globalThis.requestAnimationFrame = (fn) => (rafCallback = fn);
+globalThis.localStorage = {
+  getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+  setItem: (k, v) => storage.set(k, String(v)),
+  removeItem: (k) => storage.delete(k),
+};
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  if (u.startsWith('api/')) return { ok: false, status: 404 };
+  try {
+    const data = readFileSync(new URL(u, root));
+    return { ok: true, status: 200, json: async () => JSON.parse(data), text: async () => data.toString(), arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
+  } catch {
+    return { ok: false, status: 404 };
+  }
+};
+if (!('navigator' in globalThis)) globalThis.navigator = {};
+
+function key(k) {
+  for (const fn of winListeners.keydown || []) {
+    try {
+      fn({ key: k, target: byId('body'), ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} });
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+}
+
+let now = 1000;
+function frames(n, ms = 16) {
+  for (let i = 0; i < n; i++) {
+    now += ms;
+    const fn = rafCallback;
+    rafCallback = null;
+    try {
+      fn && fn(now);
+    } catch (err) {
+      errors.push(err);
+      return;
+    }
+  }
+}
+
+test('app boots, loads a demo piece and survives wait mode, play-along and key presses', async () => {
+  globalThis.performance.now = () => now;
+  process.on('unhandledRejection', (e) => errors.push(e));
+  await import('../js/app.js');
+  for (let i = 0; i < 50 && !rafCallback; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(rafCallback, 'animation loop started');
+  assert.equal(errors.length, 0, errors.map((e) => e.stack).join('\n'));
+  assert.match(document.title, /demo/i);
+  frames(30);
+
+  // wait mode: press the shown keys on the on-screen keyboard path
+  key('3'); // both hands
+  frames(60);
+  assert.match(byId('progress').textContent, /Note 1 of/);
+  const kb = byId('keyboard');
+  kb.dispatch('pointerdown', { clientX: 600, clientY: 300, pointerId: 1 });
+  frames(2);
+  kb.dispatch('pointerup', { pointerId: 1 });
+  key('ArrowRight'); // skip
+  key('ArrowLeft'); // back
+  key('r');
+  frames(10);
+
+  // play-along
+  key('p');
+  frames(5);
+  assert.match(byId('playBtn').textContent, /Start/);
+  assert.equal(byId('playBtn').hidden, false);
+  key(' '); // start
+  frames(60);
+  assert.match(byId('nextNotes').innerHTML, /Count-in/);
+  frames(400); // through the count-in and into the music
+  assert.match(byId('nextNotes').innerHTML, /missed/, 'nobody plays, so notes are missed');
+  key('m'); // metronome on
+  frames(100);
+  key(' '); // pause
+  key('[');
+  key(']');
+  key('w'); // back to wait mode
+  frames(20);
+  assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));
+});

@@ -159,3 +159,23 @@ table.parts th { color: var(--muted); font-weight: 500; font-size: 13px; }
   .device-group { margin-left: 0; }
   .progress { margin-left: 0; }
 }
+
+/* mode switch: active = filled */
+.mode-seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.next-notes .bad { color: var(--bad); }
+[hidden] { display: none !important; }
+
+/* pass summary, non-blocking */
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  background: rgba(22, 25, 32, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-weight: 600;
+  max-width: min(760px, 92%);
+  text-align: center;
+}

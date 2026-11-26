@@ -31,6 +31,14 @@
 
   <section class="controls" aria-label="Practice controls">
     <div class="group">
+      <span class="label">Mode</span>
+      <div class="seg mode-seg" role="group" aria-label="Practice mode">
+        <button type="button" data-mode="wait" title="The music waits for you at every note (W)">Wait</button>
+        <button type="button" data-mode="play" title="The music runs in time and scores your timing (P)">Play-along</button>
+      </div>
+    </div>
+
+    <div class="group">
       <span class="label">Hands</span>
       <div class="seg" role="group" aria-label="Hands">
         <button type="button" data-hands="R" class="hand-r">Right</button>
@@ -55,16 +63,18 @@
     </div>
 
     <div class="group">
+      <button id="playBtn" type="button" class="primary" title="Start or pause (Space)" hidden>▶ Start</button>
       <button id="backBtn" type="button" title="Previous note (←)">◀ Back</button>
       <button id="restartBtn" type="button" title="Restart range (R)">Restart</button>
       <button id="skipBtn" type="button" title="Skip this note (→)">Skip ▶</button>
+      <label class="check" title="Click on every beat in play-along (M)"><input id="metroChk" type="checkbox"> Metronome</label>
     </div>
 
     <div class="group">
       <span class="label">Look ahead</span>
       <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">
       <label class="check" title="Show only the keys this piece uses, so they are bigger"><input id="fitChk" type="checkbox"> Zoom keys</label>
-      <label class="check" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
+      <label class="check" id="strictLabel" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
       <label class="check"><input id="namesChk" type="checkbox" checked> Names</label>
     </div>
   </section>
@@ -79,6 +89,7 @@
     <canvas id="waterfall"></canvas>
     <div id="dropHint" class="drop-hint" hidden>Drop a .mid file to open it</div>
     <div id="message" class="message" hidden></div>
+    <div id="toast" class="toast" role="status" hidden></div>
   </main>
 
   <footer class="keys">
