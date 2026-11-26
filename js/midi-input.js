@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Web MIDI input: device list, selection, connection state, note on/off.
+import { sameDevice } from './key-filter.js';
+
 // status values:
 //   'unsupported'  browser has no Web MIDI (use Chrome or Edge)
 //   'insecure'     page not on http://localhost or https
@@ -97,7 +99,7 @@ export class MidiInput {
 
     if (this.selectedId) {
       // Same port, or the same device back under a new id after replugging.
-      const cur = inputs.find((i) => i.id === this.selectedId) || inputs.find((i) => i.name === this.preferredName);
+      const cur = inputs.find((i) => i.id === this.selectedId) || inputs.find((i) => sameDevice(i.name, this.preferredName));
       if (cur) {
         if (!this.isAttached(cur.id) && this.status !== 'busy') this.select(cur.id);
         return;
@@ -111,7 +113,8 @@ export class MidiInput {
 
     if (!inputs.length) return this.setStatus('no-devices');
     // First time: the remembered device by name, otherwise the first input.
-    const byName = this.preferredName && inputs.find((i) => i.name === this.preferredName);
+    // ("2- DYNATONE Digital Piano" is the same piano on another USB port)
+    const byName = this.preferredName && (inputs.find((i) => i.name === this.preferredName) || inputs.find((i) => sameDevice(i.name, this.preferredName)));
     this.select((byName || inputs[0]).id);
   }
 
@@ -125,7 +128,7 @@ export class MidiInput {
     if (!this.access) return this.init(this.preferredName);
     const inputs = this.inputs.filter((i) => i.state === 'connected');
     if (!inputs.length) return this.setStatus(this.selectedId ? 'disconnected' : 'no-devices');
-    const id = this.selectedId === ALL ? ALL : (inputs.find((i) => i.id === this.selectedId) || inputs.find((i) => i.name === this.preferredName) || inputs[0]).id;
+    const id = this.selectedId === ALL ? ALL : (inputs.find((i) => i.id === this.selectedId) || inputs.find((i) => sameDevice(i.name, this.preferredName)) || inputs[0]).id;
     return this.select(id);
   }
 

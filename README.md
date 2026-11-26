@@ -7,7 +7,8 @@ the music on your piano so you can hear it first, and remembers which bars give 
 ![Piano Practice playing Ode to Joy: sheet music with the current bar highlighted, falling notes and the keyboard](docs/screenshot.png)
 
 **Use it now:** <https://izored.github.io/piano-practice/> in Chrome or Edge, with your piano connected by USB.
-Nothing to install, and nothing leaves your computer.
+Nothing to install, and nothing leaves your computer. If you like, it can also run as an app with its own window
+and icon (see [Use it as an app](docs/GUIDE.md#use-it-as-an-app-optional)).
 
 ## What it does
 
@@ -48,8 +49,9 @@ With the local server, a PDF with the same name gets a *PDF* button. See [Your o
 ## Piano not showing up?
 
 Click **Help** in the app: it shows what Chrome sees and the last messages from your piano. In short: use a USB
-cable (Bluetooth MIDI often does not appear in Chrome on Windows), allow MIDI in the site settings, close other
-programs using the piano (DAWs), then click **Retry**.
+cable that carries data (Bluetooth MIDI often does not appear in Chrome on Windows), in the piano's *USB to Host*
+port, allow MIDI in the site settings, close other programs using the piano (DAWs), then click **Retry**.
+More in the [Piano and MIDI FAQ](docs/GUIDE.md#piano-and-midi-faq).
 
 ## Development
 
@@ -71,6 +73,8 @@ js/player.js         plays notes along the clock
 js/stats.js          per-bar stats        js/export.js       MIDI export
 js/notation.js       MIDI to notation     js/notation-view.js  draws it with VexFlow
 js/keyboard.js       keyboard             js/waterfall.js    falling notes
+js/key-filter.js     one note per key     brand/about.json   the Made by card
+tools/windows/       optional Windows shortcuts and icons (npm run shortcuts)
 docs/                user guide           pieces/            demo pieces
 my-pieces/           your pieces (not in git)
 vendor/vexflow/      VexFlow 4.2.5 (MIT)
@@ -78,7 +82,7 @@ vendor/vexflow/      VexFlow 4.2.5 (MIT)
 
 ## Licence
 
-Copyright (C) 2026 izored
+Copyright (C) 2026 Reda Izo ([izored](https://github.com/izored))
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the

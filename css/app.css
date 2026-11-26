@@ -243,3 +243,26 @@ button.version.new { color: #0b0d11; background: var(--ok); border-color: var(--
   .sheet { height: clamp(140px, 21vh, 200px); margin-bottom: 6px; }
   .keys { height: clamp(120px, 19vh, 220px); }
 }
+
+/* settings */
+.settings-dialog { height: auto; max-height: min(88vh, 900px); }
+.settings-dialog .guide-head h2 { margin: 0; font-size: 20px; }
+.settings-body { padding-top: 14px; }
+.set-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
+.set-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
+.set-card p { margin: 8px 0; }
+.set-card ul { margin: 6px 0 2px; padding-left: 20px; }
+.set-card li { margin-bottom: 6px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+a.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; font-size: 14px; }
+a.btn:hover { border-color: #3b4252; }
+a.btn.primary { background: var(--rh); border-color: var(--rh); color: #08111d; font-weight: 600; }
+.about-card .eyebrow { font: 600 12px ui-monospace, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.about-name { font-size: 22px; font-weight: 800; margin-top: 6px; }
+.about-role { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.about-bio { max-width: 62ch; }
+.about-support { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.about-version { margin-top: 14px; font-size: 13px; }
+.about-version a { color: inherit; }
+.about-disclaimer { margin-top: 2px; font-size: 12px; }
+.set-card code { white-space: nowrap; }

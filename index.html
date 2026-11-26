@@ -5,7 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piano Practice</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f1115'/%3E%3Crect x='2' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='6.5' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='11' y='3' width='3' height='10' fill='%23ebe8e2'/%3E%3Crect x='4.2' y='3' width='2' height='6' fill='%234ea8ff'/%3E%3Crect x='8.8' y='3' width='2' height='6' fill='%23ffb547'/%3E%3C/svg%3E">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#161920">
+  <meta name="description" content="Learn a piece on your own digital piano: wait mode, play-along, listen on the piano, bar stats, sheet music.">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -28,6 +32,7 @@
       <button id="retryBtn" type="button">Retry</button>
       <button id="helpBtn" type="button" title="Piano not showing up?">Help</button>
       <button id="guideBtn" type="button" title="How to use the app">Guide</button>
+      <button id="settingsBtn" type="button" title="Settings, using it as an app, who made it">Settings</button>
     </div>
   </header>
 
@@ -155,7 +160,11 @@
         <li><b>USB cable</b> is the most reliable. Plug the piano's <i>USB to Host</i> port (square USB-B or USB-C) into the computer, switch the piano on, then click <b>Retry</b>. Most pianos need no driver; some Roland, Yamaha and Kawai models want the maker's USB-MIDI driver. In Windows Device Manager the piano should appear under <i>Sound, video and game controllers</i> or <i>Software components</i>.</li>
         <li><b>Another app may have the port.</b> On Windows, a MIDI port can often be used by only one program. Close Studio Pro, other DAWs, piano apps (Piano Companion, Smart Pianist…) and other browser tabs using MIDI, then click <b>Retry</b>.</li>
         <li><b>Bluetooth MIDI</b> often does not show up in Chrome on Windows. Use the cable if you can. Otherwise install the maker's Bluetooth MIDI driver, or a bridge app that exposes Bluetooth MIDI as a normal port.</li>
-        <li><b>Still nothing?</b> Unplug and replug the cable, restart Chrome completely (all windows), then reload.</li>
+        <li><b>Nothing at all appears?</b> Many USB cables only charge. Use one that carries data (a printer cable is one), in the piano's <i>USB to Host</i> port, not its flat <i>USB memory</i> port. Switch the piano off and on with the cable plugged in.</li>
+        <li><b>Every note counts twice or the stats look odd?</b> A <i>Dual / Layer</i> voice on the piano sends each key twice (on MIDI channels 1 and 2). Piano Practice counts each key once, but you can turn Dual / Layer off on the piano. A <i>Split</i> voice sends the lower keys on another channel: that is fine here.</li>
+        <li><b>Keep Local Control on.</b> You want to hear your piano. Local Control off is only for playing a DAW's sounds from the keys.</li>
+        <li><b>You don't need ASIO4ALL or audio drivers</b> for Piano Practice: it only uses MIDI. To hear the app on the piano, choose the piano in <i>Sound</i>; don't route the computer's audio to the piano's USB audio (that can crackle).</li>
+        <li><b>Still nothing?</b> Unplug and replug the cable, restart Chrome completely (all windows), then reload. More answers in the <a href="#" id="helpFaqLink">FAQ</a>.</li>
       </ol>
       <h3>Detected inputs</h3>
       <pre id="deviceList" class="mono">–</pre>
@@ -196,6 +205,51 @@
       <form method="dialog"><button value="close">Close</button></form>
     </div>
     <article id="guideBody" class="doc"></article>
+  </dialog>
+
+  <dialog id="settingsDialog" class="guide-dialog settings-dialog" aria-label="Settings">
+    <div class="guide-head">
+      <h2>Settings</h2>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <div class="doc settings-body">
+      <section class="set-card">
+        <h3>Playback</h3>
+        <label class="check"><input id="bgPlayChk" type="checkbox"> Keep playing when Piano Practice is in the background</label>
+        <p class="muted">Listen, <i>Other hand plays</i>, the metronome, play-along and your takes carry on, on the piano or the speakers, while you look at another window (a PDF, a video lesson). When this is off they pause as soon as you switch away, so nothing plays on its own.</p>
+      </section>
+
+      <section class="set-card">
+        <h3>Use as an app <span class="muted">(optional)</span></h3>
+        <p class="muted">Piano Practice works in a normal browser tab. If you prefer, it can have its own window and icon.</p>
+        <p><button id="installBtn" type="button" class="primary" hidden>Install Piano Practice</button> <span id="installNote" class="muted"></span></p>
+        <p class="muted">On Windows you can also put it in the Start menu and have it start with Windows.</p>
+        <p><a id="appHowTo" class="btn small" href="https://github.com/izored/piano-practice/blob/main/docs/GUIDE.md#use-it-as-an-app-optional" target="_blank" rel="noopener noreferrer">How to set it up (on GitHub)</a></p>
+      </section>
+
+      <section class="set-card about-card">
+        <span class="eyebrow">Made by</span>
+        <div class="about-name" id="aboutName">Reda Izo</div>
+        <div class="about-role" id="aboutRole">Creative Director · Piano Practice</div>
+        <p class="about-bio" id="aboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
+        <div class="btn-row" id="aboutLinks"></div>
+        <div class="about-support">
+          <p class="muted">Piano Practice is free and open source. If it's useful to you, a star on GitHub helps other people find it.</p>
+          <div class="btn-row" id="aboutActions"></div>
+        </div>
+        <p class="about-version muted" id="aboutVersion"></p>
+        <p class="about-disclaimer muted">Provided as is, without any warranty: you use Piano Practice at your own risk.</p>
+      </section>
+
+      <section class="set-card">
+        <h3>Credits</h3>
+        <ul>
+          <li>Sheet music drawn with <a href="https://github.com/0xfe/vexflow" target="_blank" rel="noopener noreferrer">VexFlow</a> (MIT licence) and the <a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener noreferrer">Bravura</a> music font by Steinberg (SIL Open Font Licence).</li>
+          <li>Demo pieces: <i>Ode to Joy</i> by Ludwig van Beethoven and a five-finger warm-up, public-domain melodies in simple arrangements made for this app.</li>
+          <li>Talks to your piano through the browser's <a href="https://www.w3.org/TR/webmidi/" target="_blank" rel="noopener noreferrer">Web MIDI</a> standard. No account, no tracking: everything stays in your browser.</li>
+        </ul>
+      </section>
+    </div>
   </dialog>
 
   <script src="vendor/vexflow/vexflow-bravura.js"></script>

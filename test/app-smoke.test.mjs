@@ -76,7 +76,10 @@ globalThis.isSecureContext = true;
 globalThis.location = { search: '?hands=R&mode=wait', protocol: 'http:' };
 globalThis.devicePixelRatio = 1;
 globalThis.addEventListener = (type, fn) => (winListeners[type] ||= []).push(fn);
+const docListeners = {};
 globalThis.document = {
+  visibilityState: 'visible',
+  addEventListener: (type, fn) => (docListeners[type] ||= []).push(fn),
   getElementById: byId,
   querySelectorAll: (sel) => groups[sel] || [],
   querySelector: () => null,
@@ -244,5 +247,47 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   byId('versionBtn').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.match(byId('guideBody').innerHTML, /Changelog/);
+
+  // Settings: creator card from brand/about.json
+  byId('settingsBtn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(byId('settingsDialog').open, true);
+  assert.equal(byId('aboutName').textContent, 'Reda Izo');
+  assert.ok(byId('aboutLinks').children.some((a) => a.href === 'https://dev.izo.red/'));
+  assert.ok(byId('aboutActions').children.some((a) => /^mailto:dev@izo\.red/.test(a.href)));
+
+  const hide = () => {
+    document.visibilityState = 'hidden';
+    for (const fn of docListeners.visibilitychange || []) fn();
+  };
+  const show = () => {
+    document.visibilityState = 'visible';
+    for (const fn of docListeners.visibilitychange || []) fn();
+  };
+  // background off (default): hiding the window stops a Listen at once
+  key('w');
+  frames(5);
+  key('h');
+  frames(3);
+  assert.match(byId('nextNotes').innerHTML, /Listening/);
+  hide();
+  show();
+  frames(3);
+  assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'stopped when hidden');
+
+  // background on: the Listen keeps going without animation frames and ends by itself
+  byId('bgPlayChk').checked = true;
+  byId('bgPlayChk').dispatch('change');
+  key('h');
+  frames(3);
+  assert.match(byId('nextNotes').innerHTML, /Listening/);
+  hide();
+  for (let i = 0; i < 90; i++) {
+    now += 100; // 9 s of "real" time while hidden, driven by the background clock only
+    await new Promise((r) => setTimeout(r, 18));
+  }
+  show();
+  frames(3);
+  assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'the Listen played to its end in the background');
   assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));
 });

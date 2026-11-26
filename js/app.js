@@ -10,6 +10,7 @@ import { NotePlayer } from './player.js';
 import { exportBars, exportRecording, safeFileName } from './export.js';
 import { SheetView } from './notation-view.js';
 import { renderMarkdown } from './markdown.js';
+import { KeyFilter, sameDevice } from './key-filter.js';
 import { VERSION } from './version.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
@@ -18,7 +19,7 @@ const $ = (id) => document.getElementById(id);
 const DEFAULTS = {
   mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
   metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null, sheet: true,
-  listenWhat: 'phrase', listenMine: false, echo: false,
+  listenWhat: 'phrase', listenMine: false, echo: false, background: false,
 };
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
 const saveSettings = () => store.set('pp.settings', settings);
@@ -456,9 +457,19 @@ function applyKeyRange() {
 }
 
 const echoDropped = new Set(); // pitches whose note-on was the piano echoing us: drop their note-off too
-function noteOn(pitch, time = performance.now(), velocity = 64) {
+const keys = new KeyFilter(); // one key = one note, even when a Dual/Layer voice sends each key twice
+let layerHintShown = false;
+function noteOn(pitch, time = performance.now(), velocity = 64, channel = 0) {
   if (sound.isEcho(pitch, velocity, time)) {
     echoDropped.add(pitch); // the piano repeating a note we sent it
+    return;
+  }
+  if (!keys.noteOn(pitch, channel, time)) {
+    if (keys.duplicates >= 6 && !layerHintShown) {
+      layerHintShown = true;
+      toast('Your piano sends every key twice (a Dual / Layer voice is on). Piano Practice counts each key once; you can also turn Dual / Layer off on the piano.', 8000);
+      renderMidiStatus();
+    }
     return;
   }
   held.add(pitch);
@@ -466,8 +477,9 @@ function noteOn(pitch, time = performance.now(), velocity = 64) {
   if (engine && !listen && !takePlay) engine.noteOn(pitch, time);
 }
 
-function noteOff(pitch, time = performance.now()) {
+function noteOff(pitch, time = performance.now(), channel = 0) {
   if (echoDropped.delete(pitch)) return;
+  if (!keys.noteOff(pitch, channel)) return; // end of a doubled copy
   held.delete(pitch);
   record({ time, type: 'off', pitch });
   if (engine) engine.noteOff(pitch, time);
@@ -475,6 +487,7 @@ function noteOff(pitch, time = performance.now()) {
 
 function allOff() {
   held.clear();
+  keys.clear();
   if (engine) engine.allOff();
 }
 
@@ -552,7 +565,7 @@ function renderOutputs() {
   const sel = $('outputSelect');
   const outs = midi.outputs;
   sel.replaceChildren(new Option('Computer speakers', ''), ...outs.map((o) => new Option(o.name, o.id)));
-  const cur = outs.find((o) => o.name === settings.outputName);
+  const cur = outs.find((o) => o.name === settings.outputName) || outs.find((o) => sameDevice(o.name, settings.outputName));
   sel.value = cur ? cur.id : '';
   const port = cur ? midi.outputPort(cur.id) : null;
   if (port && (!sound.midiOut || sound.midiOut.port !== port)) sound.setTarget(port);
@@ -869,8 +882,9 @@ function metronome(from = engine && engine.clock) {
 // ---------- drawing ----------
 
 let lastFrame = performance.now();
-function frame(now) {
-  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+/** Advance everything that plays or scores. Runs from the animation frame, or from a worker clock in the background. */
+function tick(now, maxDt = 0.1) {
+  const dt = Math.min(maxDt, Math.max(0, (now - lastFrame) / 1000));
   lastFrame = now;
   if (listen) {
     const l = listen;
@@ -888,6 +902,10 @@ function frame(now) {
     updateStripCursor(piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock - snapOffset))].number);
   }
   updateTake(now);
+}
+
+function frame(now) {
+  tick(now);
   if (recording) updateRecButton(now);
   draw(now);
   updateStatus();
@@ -1174,9 +1192,32 @@ function unlockAudio() {
 }
 for (const t of UNLOCK) window.addEventListener(t, unlockAudio);
 // release everything on the piano when the tab is hidden or closed (the loop stops then)
+// Background tabs get no animation frames and slow timers; a worker keeps the clock going.
+let ticker = null;
+function startTicker() {
+  if (ticker) return;
+  try {
+    const src = 'const t = setInterval(() => postMessage(0), 12);';
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = () => tick(performance.now(), 0.25);
+    ticker = { stop: () => w.terminate() };
+  } catch {
+    const id = setInterval(() => tick(performance.now(), 0.25), 15);
+    ticker = { stop: () => clearInterval(id) };
+  }
+}
+function stopTicker() {
+  if (ticker) ticker.stop();
+  ticker = null;
+}
+
 if (document.addEventListener) {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return;
+    if (document.visibilityState !== 'hidden') {
+      stopTicker();
+      return;
+    }
+    if (settings.background) return startTicker(); // keep playing (Settings > Playback)
     stopListen();
     stopTake();
     if (isPlay() && engine && !engine.paused) {
@@ -1427,7 +1468,8 @@ function renderMidiStatus() {
   pill.textContent = midi.status === 'connected' ? `Connected: ${midi.selectedName}` : midi.status === 'disconnected' && midi.preferredName ? `Disconnected: ${midi.preferredName}` : text;
   pill.className = 'pill ' + cls;
   $('retryBtn').hidden = midi.status === 'connected';
-  $('helpStatus').textContent = (HELP_TEXT[midi.status] || '') + (midi.error ? `\n${midi.error}` : '');
+  $('helpStatus').textContent = (HELP_TEXT[midi.status] || '') + (midi.error ? `\n${midi.error}` : '') +
+    (keys.duplicates ? '\nYour piano sends each key twice (on two channels): a Dual / Layer voice is on. Piano Practice counts each key once.' : '');
   renderDevices();
 }
 
@@ -1457,13 +1499,13 @@ midi.on('selected', ({ id, name }) => {
   settings.device = id === MidiInput.ALL ? null : name;
   saveSettings();
 });
-midi.on('noteon', ({ pitch, time, velocity }) => noteOn(pitch, time, velocity));
+midi.on('noteon', ({ pitch, time, velocity, channel }) => noteOn(pitch, time, velocity, channel));
 midi.on('cc', ({ controller, value, time }) => {
   if (![64, 66, 67].includes(controller)) return; // sustain, sostenuto, soft
   pedals.set(controller, value);
   record({ time, type: 'cc', controller, value });
 });
-midi.on('noteoff', ({ pitch, time }) => noteOff(pitch, time));
+midi.on('noteoff', ({ pitch, time, channel }) => noteOff(pitch, time, channel));
 midi.on('alloff', allOff);
 midi.on('message', () => {
   if ($('helpDialog').open) $('monitorLog').textContent = midi.monitor.join('\n');
@@ -1480,11 +1522,129 @@ $('helpBtn').addEventListener('click', () => {
   $('helpDialog').showModal();
 });
 
+// ---------- settings ----------
+
+let installEvent = null; // Chrome's install offer, kept for the Settings button (installing is optional)
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  renderInstall();
+});
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  renderInstall();
+  toast('Piano Practice is installed: open it from the Start menu or the desktop icon.');
+});
+
+function isStandalone() {
+  return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+
+function renderInstall() {
+  const btn = $('installBtn');
+  const note = $('installNote');
+  btn.hidden = !installEvent || isStandalone();
+  if (isStandalone()) note.textContent = 'You are using the installed app.';
+  else if (installEvent) note.textContent = 'Its own window, with an icon on the desktop and in the Start menu.';
+  else note.textContent = 'In Chrome or Edge, use the install icon at the right of the address bar.';
+}
+
+$('installBtn').addEventListener('click', async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  try {
+    await installEvent.userChoice;
+  } catch {
+    // the person closed the prompt
+  }
+  installEvent = null;
+  renderInstall();
+});
+
+const safeHref = (u, ...schemes) => {
+  try {
+    const x = new URL(u);
+    return schemes.includes(x.protocol) ? x.href : null;
+  } catch {
+    return null;
+  }
+};
+
+let about = null;
+async function loadAbout() {
+  try {
+    const res = await fetch('brand/about.json', { cache: 'no-cache' });
+    about = res.ok ? await res.json() : {};
+  } catch {
+    about = {};
+  }
+}
+
+function renderAbout() {
+  const a = about || {};
+  $('aboutName').textContent = a.name || 'Piano Practice';
+  $('aboutRole').textContent = [a.role, 'Piano Practice'].filter(Boolean).join(' · ');
+  if (a.bio) $('aboutBio').textContent = a.bio;
+  const repo = (safeHref(a.repo, 'https:') || 'https://github.com/izored/piano-practice').replace(/\/+$/, '');
+  const link = (label, href, cls = 'small') => {
+    if (!href) return null;
+    const el = document.createElement('a');
+    el.className = 'btn ' + cls;
+    el.href = href;
+    el.textContent = label;
+    if (!href.startsWith('mailto:')) (el.target = '_blank'), (el.rel = 'noopener noreferrer');
+    return el;
+  };
+  $('appHowTo').href = repo + '/blob/main/docs/GUIDE.md#use-it-as-an-app-optional';
+  const site = safeHref(a.website, 'https:');
+  $('aboutLinks').replaceChildren(...[site && link(new URL(site).host, site), link('GitHub', repo)].filter(Boolean));
+  $('aboutActions').replaceChildren(...[
+    link('★ Star on GitHub', repo, 'small primary'),
+    link('Send feedback', safeHref(a.feedback, 'https:', 'mailto:')),
+    link('Report a problem', repo + '/issues/new'),
+    link('Sponsor', safeHref(a.sponsor, 'https:')),
+    link('Buy me a coffee', safeHref(a.coffee, 'https:')),
+  ].filter(Boolean));
+  const lic = document.createElement('a');
+  lic.href = repo + '/blob/main/LICENSE';
+  lic.target = '_blank';
+  lic.rel = 'noopener noreferrer';
+  lic.textContent = 'Licence: ' + (a.license || 'GPL-3.0-or-later');
+  const news = document.createElement('a');
+  news.href = '#';
+  news.textContent = "What's new";
+  news.addEventListener('click', (e) => {
+    e.preventDefault();
+    $('settingsDialog').close();
+    openGuide('news');
+  });
+  $('aboutVersion').replaceChildren('Version ' + VERSION + ' · ', lic, ' · ', news);
+}
+
+async function openSettings() {
+  $('bgPlayChk').checked = settings.background;
+  renderInstall();
+  if (!about) await loadAbout();
+  renderAbout();
+  if (!$('settingsDialog').open) $('settingsDialog').showModal();
+}
+
+$('settingsBtn').addEventListener('click', openSettings);
+$('bgPlayChk').addEventListener('change', (e) => {
+  settings.background = e.target.checked;
+  saveSettings();
+});
+$('helpFaqLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('helpDialog').close();
+  openGuide('guide', 'piano-and-midi-faq');
+});
+
 // ---------- built-in documentation: the guide and the changelog ----------
 
 const DOCS = { guide: ['docs/GUIDE.md', 'docs/'], news: ['CHANGELOG.md', ''] };
 
-async function openGuide(tab = 'guide') {
+async function openGuide(tab = 'guide', anchor = null) {
   const [url, base] = DOCS[tab];
   for (const b of document.querySelectorAll('[data-doc]')) b.setAttribute('aria-pressed', String(b.dataset.doc === tab));
   const body = $('guideBody');
@@ -1498,6 +1658,10 @@ async function openGuide(tab = 'guide') {
     body.innerHTML = `<p>Could not load ${url}. It is also on <a href="https://github.com/izored/piano-practice" target="_blank" rel="noopener">GitHub</a>.</p>`;
   }
   body.scrollTop = 0;
+  if (anchor && body.querySelector) {
+    const target = body.querySelector('#' + anchor);
+    if (target && target.scrollIntoView) target.scrollIntoView();
+  }
   if (tab === 'news') {
     settings.seenVersion = VERSION;
     saveSettings();
@@ -1551,7 +1715,7 @@ function linkOptions() {
   if (q.get('hands') && ['R', 'L', 'RL'].includes(q.get('hands').toUpperCase())) o.hands = q.get('hands').toUpperCase();
   if (q.get('mode') && ['wait', 'play'].includes(q.get('mode'))) o.mode = q.get('mode');
   if (q.get('tempo') && Number(q.get('tempo')) >= 30) o.tempo = clamp(Math.round(Number(q.get('tempo')) / 5) * 5, 30, 100);
-  return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, nomidi: q.has('nomidi') };
+  return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, nomidi: q.has('nomidi'), open: q.get('open') };
 }
 
 async function start() {
@@ -1571,6 +1735,9 @@ async function start() {
     renderMidiStatus();
     midi.init(settings.device);
   }
+  if ('serviceWorker' in navigator && globalThis.isSecureContext && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   await refreshLibrary();
   migrateMovedPiece();
   const wanted = link.piece && library.find((p) => p.name.toLowerCase() === link.piece.toLowerCase());
@@ -1579,6 +1746,10 @@ async function start() {
   if (first) await openEntry(first);
   else showMessage('No pieces yet', 'Put .mid files in the my-pieces/ folder, or click Open MIDI…');
   requestAnimationFrame(frame);
+  // ?open=settings | guide | news | help
+  if (link.open === 'settings') openSettings();
+  else if (link.open === 'guide' || link.open === 'news') openGuide(link.open);
+  else if (link.open === 'help') $('helpBtn').click();
 }
 
 start();

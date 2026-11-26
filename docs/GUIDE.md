@@ -129,6 +129,51 @@ first, for example with MuseScore's PDF import. Check the result against the PDF
 
 To see what the app makes of a file: `npm run inspect -- my-pieces/song.mid --bars`
 
+## Settings
+
+Click **Settings** in the top bar.
+
+- **Keep playing when Piano Practice is in the background.** Normally Listen, *Other hand plays*, the metronome,
+  play-along and takes pause as soon as you switch to another window, so nothing plays on its own. Tick this to let
+  them carry on, for example while you read the PDF or watch a lesson in another window.
+- **Use as an app** (optional, see below).
+- **Made by** and **Credits**: who made the app, where to send feedback, and the open-source parts it uses.
+
+## Use it as an app (optional)
+
+Piano Practice works in a normal browser tab, and that is the default. If you would rather have it in its own window
+with its own icon, there are two ways. You can undo both.
+
+### Install it from Chrome or Edge
+
+1. Open Piano Practice in Chrome or Edge.
+2. Click **Settings › Install Piano Practice**, or the install icon at the right of the address bar.
+3. Piano Practice opens in its own window, with an icon on the desktop and in the Start menu. It also opens when you
+   are offline.
+
+To remove it: in the Piano Practice window, click **⋮** (top right) › **Uninstall Piano Practice**.
+
+### Windows: Start menu and start with Windows
+
+This is for when you run Piano Practice on your own computer (with `npm start`, see the README).
+
+1. Open the Piano Practice folder in File Explorer.
+2. Click the address bar, type `powershell` and press **Enter**. A blue or black window opens in that folder.
+3. Type `npm run shortcuts` and press **Enter**.
+
+You now have **Piano Practice** in the Start menu and on the desktop. It opens in its own window, and the small local
+server it needs starts by itself when you sign in to Windows. Start menu replacements such as Start11, and Windows
+search, find it too.
+
+| To… | Type |
+|---|---|
+| not start it when you sign in | `npm run shortcuts -- -NoStartup` |
+| also open the window when you sign in | `npm run shortcuts -- -OpenAtSignIn` |
+| skip the desktop icon | `npm run shortcuts -- -NoDesktop` |
+| remove everything again | `npm run shortcuts -- -Remove` |
+
+If something does not start, the server writes what happened to `%LOCALAPPDATA%\PianoPractice\server.log`.
+
 ## Share a practice setup
 
 Add options to the app's address to open it on a piece, bars, hands, mode and tempo:
@@ -138,6 +183,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 ```
 
 `piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`.
+`open=settings`, `open=guide`, `open=news` or `open=help` opens that panel.
 
 ## Keyboard shortcuts
 
@@ -157,6 +203,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 ## Troubleshooting
 
 **The piano does not show up.** Click *Help*: it lists what Chrome sees and the last messages from your piano.
+See also the [Piano and MIDI FAQ](#piano-and-midi-faq).
 Use a USB cable (Bluetooth MIDI often does not appear in Chrome on Windows), allow MIDI in the site settings
 (the icon left of the address bar), close other programs that use the piano (DAWs such as Studio Pro), then click *Retry*.
 
@@ -165,6 +212,47 @@ Use a USB cable (Bluetooth MIDI often does not appear in Chrome on Windows), all
 **The piano does not play.** Choose the piano in *Sound* and press *Test*. If another program has the piano's port, close it and choose the piano again.
 
 **Timing feels late.** Close other heavy tabs. The app already corrects for the audio and display delay.
+
+## Piano and MIDI FAQ
+
+Answers learned while connecting a Dynatone DSP-105 to a Windows PC. They apply to most digital pianos.
+
+**Do I need a driver?** Usually not. A piano that says *USB MIDI* or *class compliant* works with Windows' own driver.
+In Device Manager it shows up under *Sound, video and game controllers* or *Software components*.
+
+**Nothing at all shows up, not even an error in Windows.** The cable probably only charges (many phone cables do).
+Use a cable that carries data, such as a printer cable. Plug it into the piano's **USB to Host** port (square USB-B or
+USB-C), not the flat **USB memory / USB to Device** port, which is for USB sticks. Switch the piano off and on with the
+cable plugged in.
+
+**Windows calls it "2- DYNATONE Digital Piano" now.** Windows numbers a device again when you plug it into another USB
+port. Piano Practice treats it as the same piano. Old entries can pile up as hidden "ghost" devices in Device Manager;
+they are harmless.
+
+**Help shows no messages when I press keys.** First make sure you are pressing keys while you watch the list. If it stays
+empty, another program has the piano's port: close DAWs (Studio Pro / Studio One, Fender Studio Pro…), piano apps and
+other browser tabs that use MIDI, then click *Retry*.
+
+**Every key shows twice in Help, on ch 1 and ch 2.** The piano's **Dual / Layer** voice is on: the piano sends the main
+voice on channel 1 and the layer on channel 2. Piano Practice counts each key once, so you can leave it, or press the
+Dual / Layer button to turn it off.
+
+**The lower half of the keyboard shows a different channel (ch 3).** That is the **Split** voice. Piano Practice listens
+to every channel, so both halves work. (In a DAW set to channel 1 only, the lower half would go silent.)
+
+**Should Local Control be on or off?** On. You want to hear your piano while you practise. Local Control *off* only makes
+sense when you play a DAW's virtual instruments from the keys. On many Dynatone models it is *SETUP* + the highest key.
+
+**Do I need ASIO4ALL or other audio drivers?** No. Piano Practice uses only MIDI. Audio drivers, sample rates, buffer
+sizes and the Windows microphone privacy switch matter for recording or playing a DAW's sound, not here.
+
+**I want to hear the app on the piano.** Choose the piano in **Sound**: the app sends notes over MIDI and the piano plays
+them with its own sound. Don't set the piano's *USB audio* as the Windows sound output for this: cheap USB audio in a
+piano can crackle, and MIDI has no such problem.
+
+**The speakers crackle.** Audio programs that add virtual sound devices (for example game headset software) can take over
+the outputs; remove or disable them and pick your real headphones or speakers in Windows. A *Balanced* power plan can
+also cause dropouts on some PCs; *High* or *Ultimate performance* avoids that.
 
 ## Privacy
 

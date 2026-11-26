@@ -16,3 +16,4 @@ Thumbs.db
 /pieces/*
 !/pieces/demo-*.mid
 !/pieces/index.json
+desktop.ini

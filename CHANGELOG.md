@@ -6,6 +6,22 @@ All notable changes to Piano Practice are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-27
+
+### Added
+
+- **Settings** (top bar): a first set of options, the creator card and the credits.
+- **Keep playing in the background** (Settings › Playback): Listen, *Other hand plays*, the metronome, play-along and your takes carry on, on the piano or the speakers, while you look at another window. Off by default.
+- **Use as an app, if you want** (Settings › Use as an app): install Piano Practice from Chrome or Edge for its own window and icon (it then also opens without a connection), or on Windows put it in the Start menu and start it with Windows. Nothing changes unless you choose it; the [guide](docs/GUIDE.md#use-it-as-an-app-optional) shows how, and how to undo it.
+- **Made by** card and credits in Settings, and a Sponsor button on GitHub.
+- A **Piano and MIDI FAQ** in the guide and more answers in *Help*, learned while setting up a Dynatone DSP-105: charge-only USB cables, the *USB to Host* port, Dual / Layer and Split voices, Local Control, and why no audio driver is needed.
+- The app icon.
+
+### Fixed
+
+- A piano with a Dual / Layer voice sends every key twice, on two MIDI channels. Each key now counts once, so play-along no longer counts the copy as a wrong key.
+- The piano is still recognised when Windows renames it after you plug it into another USB port (for example "2- DYNATONE Digital Piano").
+
 ## [0.2.0] - 2026-11-26
 
 ### Added
@@ -41,6 +57,7 @@ All notable changes to Piano Practice are listed here. The format follows
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
-[Unreleased]: https://github.com/izored/piano-practice/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/izored/piano-practice/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/izored/piano-practice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/izored/piano-practice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/izored/piano-practice/releases/tag/v0.1.0

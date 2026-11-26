@@ -1,6 +1,6 @@
 {
   "name": "piano-practice",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Local Web MIDI piano practice app: wait mode, falling notes, hands and bar loops for any MIDI file.",
   "license": "GPL-3.0-or-later",
@@ -12,7 +12,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/",
-    "inspect": "node tools/inspect.mjs"
+    "inspect": "node tools/inspect.mjs",
+    "shortcuts": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/install-shortcuts.ps1"
   },
   "engines": {
     "node": ">=18"

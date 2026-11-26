@@ -1,0 +1,12 @@
+{
+  "_about": "Who made Piano Practice, shown in Settings > Made by. A fork swaps these for its own. Links must start with https:// (or mailto: for feedback).",
+  "name": "Reda Izo",
+  "role": "Creative Director",
+  "bio": "I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.",
+  "website": "https://dev.izo.red",
+  "repo": "https://github.com/izored/piano-practice",
+  "feedback": "mailto:dev@izo.red?subject=%5BPiano%20Practice%20Feedback%5D&body=Hi%20Reda%2C%0A%0A",
+  "sponsor": "https://github.com/sponsors/izored",
+  "coffee": "https://buymeacoffee.com/izored",
+  "license": "GPL-3.0-or-later"
+}
