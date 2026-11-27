@@ -23,8 +23,8 @@ function markup() {
       ${WHAT.map(([v, t, id]) => `<button id="${id}" type="button" class="pp-option" role="radio" aria-checked="false" data-what="${v}"><span><span class="pp-option__title">${t}</span><span class="pp-option__sub" id="${id}Sub"></span></span></button>`).join('')}
     </div>
     <div class="pp-group">
-      <div class="pp-row"><span id="listenMineLabel">Only my hand</span><button id="listenMineChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="listenMineLabel"></button></div>
-      <div class="pp-row"><span id="echoLabel">Play it for me before each round<span class="pp-row__sub">In Play in time, then it is your turn</span></span><button id="echoChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="echoLabel"></button></div>
+      <div class="pp-row"><label id="listenMineLabel" for="listenMineChk">Only my hand</label><button id="listenMineChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="listenMineLabel"></button></div>
+      <div class="pp-row"><label id="echoLabel" for="echoChk">Play it for me before each round<span class="pp-row__sub">In Play in time, then it is your turn</span></label><button id="echoChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="echoLabel"></button></div>
     </div>
     <button id="listenBtn" type="button" class="pp-btn pp-btn--primary pp-btn--lg ls-go" title="H, or Space in Learn">${icon('listen')}<span id="listenBtnText">Play it for me</span></button>
   </dialog>`;

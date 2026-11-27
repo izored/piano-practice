@@ -25,7 +25,7 @@ const safeHref = (u, ...schemes) => {
 };
 
 const sw = (id, title, sub = '') => `
-  <div class="pp-row st-row"><span id="${id}Label">${title}${sub ? `<span class="pp-row__sub">${sub}</span>` : ''}</span><button id="${id}" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="${id}Label"></button></div>`;
+  <div class="pp-row st-row"><label id="${id}Label" for="${id}">${title}${sub ? `<span class="pp-row__sub">${sub}</span>` : ''}</label><button id="${id}" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="${id}Label"></button></div>`;
 
 function markup() {
   return `

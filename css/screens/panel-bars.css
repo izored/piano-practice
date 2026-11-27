@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Choose bars (js/ui/panel-bars.js). Tiles and heat come from css/components.css (.pp-tiles, .pp-tile). */
-.bs-tiles { max-height: min(320px, 40vh); overflow-y: auto; padding: 4px; margin: -4px; touch-action: manipulation; user-select: none; }
+.bs-tiles { max-height: min(320px, 40vh); overflow-y: auto; padding: 4px; margin: -4px; touch-action: pan-y; user-select: none; }
 .bs-tiles .pp-tile { min-height: 52px; }
 .bs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .bs-key { display: flex; align-items: center; gap: 6px; font: var(--type-caption); color: var(--graphite); }
@@ -9,7 +9,7 @@
 .bs-swatch[data-heat="2"] { background: var(--heat-2); }
 .bs-swatch[data-heat="3"] { background: var(--heat-3); }
 .bs-swatch[data-heat="4"] { background: var(--heat-4); }
-.bs-num { width: 72px; min-height: 40px; margin: 0 6px; border: 0; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: 600 17px/1 var(--font-sans); font-variant-numeric: tabular-nums; text-align: center; }
+.bs-num { width: 72px; min-height: var(--touch); margin: 0 6px; border: 0; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: 600 17px/1 var(--font-sans); font-variant-numeric: tabular-nums; text-align: center; }
 .bs-suggest { overflow: hidden; }
 .bs-next { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font: 400 17px/24px var(--font-sans); text-align: left; cursor: pointer; }
 .bs-next:last-child { border-bottom: 0; }

@@ -5,6 +5,6 @@
 .sd-note { margin: var(--space-2) 0 0 var(--space-1); }
 .sd-vol { gap: 14px; }
 .sd-vol input[type="range"] { flex: 1; width: auto; accent-color: var(--sky); }
-.sd-test { min-height: 36px; padding: 0 14px; background: var(--paper); font-size: 15px; }
+.sd-test { min-height: var(--touch); padding: 0 14px; background: var(--paper); font-size: 15px; }
 .sd-pedal { display: grid; gap: var(--space-2); }
 .sd-pedal .pp-option[aria-disabled="true"] { opacity: 0.55; cursor: default; }

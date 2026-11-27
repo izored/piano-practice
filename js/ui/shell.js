@@ -85,6 +85,7 @@ export class Shell {
     }
     // after choosing in a dropdown or number box, give the keys back to the shortcuts
     window.addEventListener('change', (e) => {
+      if (e.target && e.target.closest && e.target.closest('dialog')) return; // in a panel: the shortcuts are off anyway
       if (e.target && e.target.matches && e.target.matches('select, input[type="number"]')) e.target.blur();
     });
   }

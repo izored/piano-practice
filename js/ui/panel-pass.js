@@ -58,8 +58,13 @@ function mount(app) {
   const close = () => dialog.open && dialog.close();
   const again = () => {
     close();
-    if (!app.settings.loop) app.restart(); // with the bars repeating, the next round is already on its way
+    if (app.settings.loop) return; // with the bars repeating, the next round is already on its way
+    app.restart();
+    if (app.isPlay() && app.engine && app.engine.paused) app.togglePlay();
   };
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dialog.open) close();
+  });
   $('passClose').addEventListener('click', close);
   $('passAgain').addEventListener('click', again);
   $('passTry').addEventListener('click', () => {

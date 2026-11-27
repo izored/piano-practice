@@ -16,4 +16,4 @@ dialog.ps-card { position: fixed; inset: 84px var(--space-6) auto auto; margin: 
 .ps-wrong__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--signal-wrong); }
 .ps-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ps-actions .pp-btn { flex: 1; }
-@media (max-width: 520px) { dialog.ps-card { inset: auto 0 0 0; width: 100vw; } }
+@media (max-width: 520px) { dialog.ps-card { inset: 64px 8px auto 8px; width: auto; } } /* at the top: the dock stays free */

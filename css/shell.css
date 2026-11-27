@@ -23,3 +23,6 @@ dialog.pn-dialog::backdrop { background: rgba(0, 0, 0, 0.32); }
 @media (max-width: 520px) {
   dialog.pn-dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
 }
+
+/* the words of a switch row are its label: clicking them flips the switch */
+.pp-row > label[for] { flex: 1; cursor: pointer; }

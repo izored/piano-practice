@@ -362,7 +362,7 @@ function makeEngine() {
       if (settings.echo && settings.loop && !quietPass) startListen('range', 'start');
     });
     engine.on('done', () => {
-      showMessage('End of the range', 'Press Space or Start to play it again.');
+      showMessage('End of these bars', 'Press Space or play to go again.');
       syncControls();
     });
   } else {
@@ -379,7 +379,7 @@ function makeEngine() {
       snapOffset = 0;
       if (settings.echo) startListen('range');
     });
-    engine.on('done', () => showMessage('End of the range', 'Press R or Restart to go again.'));
+    engine.on('done', () => showMessage('End of these bars', 'Press R or Start again to go again.'));
   }
   configure();
 }
@@ -407,9 +407,9 @@ function configure() {
   const empty = isPlay() ? !engine.expected.length : !engine.steps.length;
   if (empty) {
     const who = settings.hands === 'R' ? 'right hand' : settings.hands === 'L' ? 'left hand' : 'either hand';
-    showMessage(`No notes for the ${who} in bars ${from}–${to}`, 'Pick another bar range or hand.');
+    showMessage(`No notes for the ${who} in bars ${from}–${to}`, 'Choose other bars, or the other hand.');
   } else if (isPlay()) {
-    showMessage('Play-along', 'Press Space or Start. One bar of clicks counts you in.');
+    showMessage('Play in time', 'Press Space or play. One bar of clicks counts you in.');
   }
   syncControls();
 }
@@ -789,7 +789,7 @@ function stopListen(finished = false) {
     engine.restart();
     // hear-first: the pass starts after listening (also when you stop the Listen early)
     if (then === 'start') startPass();
-    else showMessage('Your turn', 'Press Space to play along.');
+    else showMessage('Your turn', 'Press Space or play when you are ready.');
   } else {
     if (engine && engine.stepStartedAt != null) engine.stepStartedAt = performance.now(); // listening is not hesitating
     if (finished) toast('Your turn', 1800);
@@ -880,7 +880,7 @@ function stopRecording() {
   } else {
     take = r;
     const notes = r.events.filter((e) => e.type === 'on').length;
-    toast(`Take ready: ${notes} notes, ${Math.round((r.endMs - r.startMs) / 1000)} s. ▶ Take plays it, ⤓ Take saves it.`);
+    toast(`Take ready: ${notes} notes, ${Math.round((r.endMs - r.startMs) / 1000)} s. Play it back or save it as MIDI in Record.`);
   }
   syncControls();
 }
@@ -1143,7 +1143,7 @@ function restart() {
   feedback = [];
   if (isPlay()) {
     engine.pause();
-    showMessage('Play-along', 'Press Space or Start. One bar of clicks counts you in.');
+    showMessage('Play in time', 'Press Space or play. One bar of clicks counts you in.');
   } else if (engine.steps.length) {
     hideMessage();
     if (settings.echo) startListen('range');

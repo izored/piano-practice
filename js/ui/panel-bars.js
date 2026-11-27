@@ -25,7 +25,7 @@ function markup() {
         <span>From bar <input id="fromBar" class="bs-num" type="number" min="1" value="1" aria-label="From bar"> to <input id="toBar" class="bs-num" type="number" min="1" value="1" aria-label="To bar"></span>
       </div>
       <div class="pp-row">
-        <span id="loopLabel">Repeat until I choose others<span class="pp-row__sub">L on the keyboard</span></span>
+        <label id="loopLabel" for="loopChk">Repeat until I choose others<span class="pp-row__sub">L on the keyboard</span></label>
         <button id="loopChk" type="button" class="pp-switch" role="switch" aria-checked="true" aria-labelledby="loopLabel"></button>
       </div>
     </div>
@@ -54,15 +54,37 @@ function mount(app, shell) {
   $('toBar').addEventListener('change', range);
   $('allBarsBtn').addEventListener('click', () => app.allBars());
   $('loopChk').addEventListener('click', () => app.setLoop(!app.settings.loop));
-  $('resetStats').addEventListener('click', () => {
-    if (globalThis.confirm && !globalThis.confirm('Forget the slips in this piece? The bar colours start again.')) return;
-    app.resetStats();
+  $('resetStats').addEventListener('click', () => app.resetStats()); // it asks first
+
+  // tap a bar, or drag across a few (mouse, pen or finger): the grid follows the pointer
+  const grid = $('barTiles');
+  const tileAt = (e) => {
+    const el = document.elementFromPoint ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+    const t = el && el.closest ? el.closest('.pp-tile') : null;
+    return t && t.dataset && t.dataset.bar ? Number(t.dataset.bar) : null;
+  };
+  grid.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    const b = tileAt(e);
+    if (!b) return;
+    drag = { from: b, to: b };
+    if (grid.setPointerCapture) grid.setPointerCapture(e.pointerId);
+    renderTiles();
   });
-  window.addEventListener('pointerup', () => {
+  grid.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const b = tileAt(e);
+    if (b && b !== drag.to) (drag.to = b), renderTiles();
+  });
+  grid.addEventListener('pointerup', () => {
     if (!drag) return;
     const { from, to } = drag;
     drag = null;
     app.setRange(Math.min(from, to), Math.max(from, to), true);
+  });
+  grid.addEventListener('pointercancel', () => {
+    drag = null; // the finger scrolled the tiles instead
+    renderTiles();
   });
 
   function renderTiles() {
@@ -76,14 +98,7 @@ function mount(app, shell) {
         t.type = 'button';
         t.className = 'pp-tile';
         t.textContent = String(b);
-        t.addEventListener('pointerdown', (e) => {
-          if (e.button > 0) return;
-          drag = { from: b, to: b };
-          renderTiles();
-        });
-        t.addEventListener('pointerenter', () => {
-          if (drag && drag.to !== b) (drag.to = b), renderTiles();
-        });
+        t.dataset.bar = String(b);
         t.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), app.setRange(b, b, true));
         });

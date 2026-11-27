@@ -33,11 +33,11 @@ function markup() {
         <button id="testSoundBtn" type="button" class="pp-btn sd-test" title="Play a short chord">Test</button>
       </div>
       <div class="pp-row" id="accompLabel">
-        <span id="accompText">The other hand plays along<span class="pp-row__sub">While you practise one hand</span></span>
+        <label id="accompText" for="accompChk">The other hand plays along<span class="pp-row__sub">While you practise one hand</span></label>
         <button id="accompChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="accompText"></button>
       </div>
       <div class="pp-row">
-        <span id="metroText">Click on every beat<span class="pp-row__sub">While you play in time (M)</span></span>
+        <label id="metroText" for="metroChk">Click on every beat<span class="pp-row__sub">While you play in time (M)</span></label>
         <button id="metroChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="metroText"></button>
       </div>
     </div>
@@ -69,7 +69,7 @@ function mount(app, shell) {
     const pick = (word && outs.find((o) => o.name.toLowerCase().includes(word))) || outs.find((o) => !/wavetable|microsoft gs/i.test(o.name)) || outs[0];
     output(pick.id);
   });
-  $('outputSelect').addEventListener('change', (e) => output(e.target.value));
+  $('outputSelect').addEventListener('change', (e) => e.target.value && output(e.target.value));
   $('testSoundBtn').addEventListener('click', () => app.testSound());
   $('volume').addEventListener('input', (e) => app.setSetting('volume', Number(e.target.value)));
   $('accompChk').addEventListener('click', () => app.setAccomp(!s.accomp));
@@ -88,9 +88,9 @@ function mount(app, shell) {
     $('outPiano').setAttribute('aria-pressed', String(!!cur));
     $('outPiano').disabled = !outs.length;
     $('outNote').hidden = !!outs.length;
-    $('outRow').hidden = !cur || outs.length < 2;
-    $('outputSelect').replaceChildren(...outs.map((o) => new Option(o.name, o.id)));
-    if (cur) $('outputSelect').value = cur.id;
+    $('outRow').hidden = outs.length < 2; // several MIDI outputs: choose which, even when one did not open
+    $('outputSelect').replaceChildren(...(cur ? [] : [new Option('Choose…', '')]), ...outs.map((o) => new Option(o.name, o.id)));
+    $('outputSelect').value = cur ? cur.id : '';
   }
 
   return {
