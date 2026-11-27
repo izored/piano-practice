@@ -70,6 +70,7 @@ test('La La Land x Up: about one change per bar, held over the tied chords, none
   assert.ok(iv.length >= 70 && iv.length <= 110, `${iv.length} presses for 74 bars`);
   assert.ok(!bars.includes(16) && !bars.includes(21), 'bar 16 is a tied chord, bar 21 has no left hand');
   assert.ok(iv.some((i) => barOf(i.down) === 15 && barOf(i.up - 1) === 16), 'held through the tied chord of bars 15-16');
+  for (const b of [24, 28, 43, 44, 45, 48, 56, 60]) assert.equal(bars.filter((x) => x === b).length, 1, `broken-chord bar ${b}: one press`);
 });
 
 test('notes caught by the pedal ring until it lifts, or until the same key is struck again', async () => {

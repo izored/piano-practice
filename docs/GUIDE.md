@@ -87,14 +87,17 @@ With the piano selected, the piano plays the music with its own sound: Listen, *
 - The volume slider sets how loud the app plays. Very quiet notes in a file are lifted so you can still hear them.
 - The speakers need **one click on the page** before the browser lets them make sound.
 - Some pianos send the notes they receive straight back. The app recognises this echo and does not score it.
-- When the app stops, it releases only the notes it played; your own pedal and held keys are not touched.
+- When the app stops, it releases only the notes it played and lifts only a pedal it pressed itself.
+- On many pianos the app's pedal and your own foot pedal act on the same sustain. If you pedal yourself, choose
+  **No pedal** for the piece, so the app does not lift or press it while you play.
 
 ## Sustain pedal
 
 Next to *Sound*, each piece has a pedal choice:
 
-- **Pedal as written**: the pedal stored in the MIDI file. Many files have none (the menu then says so).
-- **Suggested pedal**: the app works out a pedal for you. It changes where the left-hand harmony changes (usually once
+- **Pedal as written**: the pedal stored in the MIDI file. Many files have none (the menu then says so). This is the
+  default for files that have a pedal.
+- **Suggested pedal**, the default for files without one: the app works out a pedal for you. It changes where the left-hand harmony changes (usually once
   a bar), holds over tied and broken chords, and lifts when the left hand rests. A good starting point; your teacher or
   your ear may prefer other changes.
 - **No pedal**.
@@ -102,8 +105,8 @@ Next to *Sound*, each piece has a pedal choice:
 What it does:
 
 - **Listen** and **Other hand plays** press the pedal while the app plays, on the piano or the speakers. With the piano
-  as *Sound*, the pedal also holds the notes you play, as if someone pressed it for you. The status line shows **Ped.**
-  while the app holds it.
+  as *Sound*, the pedal also holds the notes you play, as if someone pressed it for you (choose **No pedal** if you
+  pedal yourself). The status line shows **Ped.** while the app holds it.
 - The **sheet** shows the pedal under the left hand: *Ped.*, a line while it is down, and a notch where it changes
   (lift and press again just after the new notes). A suggested pedal is drawn in grey.
 - The **falling notes** get a pedal lane at the right: pedal blocks come down like notes, with a small gap where the

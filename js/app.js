@@ -11,7 +11,7 @@ import { exportBars, exportRecording, safeFileName } from './export.js';
 import { SheetView } from './notation-view.js';
 import { renderMarkdown } from './markdown.js';
 import { KeyFilter, sameDevice } from './key-filter.js';
-import { effectivePedal, pedalEventsIn, ringEnds } from './pedal.js';
+import { effectivePedal, pedalEventsIn, ringEnds, sustainIntervals } from './pedal.js';
 import { VERSION } from './version.js';
 import { PassTracker, EMPTY, barSummary, barScore, scoreStep, suggestLoops } from './stats.js';
 import { listPieces, loadBytes, saveImported, removeImported, store } from './library.js';
@@ -572,8 +572,10 @@ function needAudio() {
 
 // ---------- sustain pedal ----------
 
+/** The pedal choice for this piece; by default the file's pedal, or a suggested one when it has none. */
 function pedalMode() {
-  return ['file', 'auto', 'off'].includes(pieceCfg.pedal) ? pieceCfg.pedal : 'file';
+  if (['file', 'auto', 'off'].includes(pieceCfg.pedal)) return pieceCfg.pedal;
+  return piece && sustainIntervals(piece.pedalEvents, piece.endTick).length ? 'file' : 'auto';
 }
 
 /** Work out this piece's pedal (as written in the file, suggested, or none) and show the choice. */
@@ -584,7 +586,7 @@ function refreshPedal() {
   maxRing = 0;
   for (const n of piece.notes) if (pedalRing.has(n.id)) maxRing = Math.max(maxRing, pedalRing.get(n.id) - n.startTick);
   const sel = $('pedalSelect');
-  const written = piece.pedalEvents.some((e) => e.controller === 64);
+  const written = sustainIntervals(piece.pedalEvents, piece.endTick).length > 0;
   if (sel.options && sel.options[0]) sel.options[0].textContent = written ? 'Pedal as written' : 'Pedal as written (none in this file)';
   sel.value = pedalMode();
   sheet.key = null;
@@ -602,7 +604,7 @@ function setPedalMode(mode) {
   savePieceCfg();
   refreshPedal();
   accomp.setPedal(accompPedal());
-  if (engine) accomp.seek(engine.clock);
+  if (engine && !listen) accomp.seek(engine.clock);
   if (listen) {
     listen.player.setPedal(pedalEventsIn(pedalInfo.events, listen.engine.rangeStart, listen.engine.rangeEnd));
     listen.player.seek(listen.engine.clock);
@@ -613,8 +615,9 @@ function updateAccompaniment(now) {
   if (!engine || !accomp.notes.length) return;
   needAudio();
   let limit;
-  if (isPlay()) limit = engine.paused || engine.done ? accomp.lastLimit : engine.clock;
-  else if (engine.done) limit = accomp.lastLimit;
+  // at the end of the range (loop off) play up to the end, so the pedal comes up there
+  if (engine.done) limit = Math.max(accomp.lastLimit, engine.rangeEnd);
+  else if (isPlay()) limit = engine.paused ? accomp.lastLimit : engine.clock;
   else limit = engine.waiting ? engine.step.tick - 1 : engine.clock; // wait mode: hold the other hand until you play
   accomp.update(limit, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
 }
@@ -1074,6 +1077,7 @@ function updateStatus() {
       if (acc != null) next += ` <span class="muted">·</span> <b>${Math.round(acc * 100)}%</b>`;
     }
     progress = `${s.total} notes in range${settings.loop ? ` · pass ${engine.loopCount + 1}` : ''}`;
+    if (accomp.sustained) next += ' <span class="ped">Ped.</span>';
   } else {
     const step = engine.step;
     if (step) {
@@ -1089,6 +1093,7 @@ function updateStatus() {
     } else if (engine.steps.length) {
       next = settings.loop ? '<span class="muted">Range done, looping…</span>' : '<span class="muted">Range done</span>';
     }
+    if (accomp.sustained) next += ' <span class="ped">Ped.</span>';
     const s = engine.stats;
     progress = engine.steps.length
       ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · wrong keys ${s.wrong}${s.skipped ? ` · skipped ${s.skipped}` : ''}${settings.loop ? ` · loop ${engine.loopCount + 1}` : ''}`
@@ -1620,6 +1625,8 @@ midi.on('selected', ({ id, name }) => {
 midi.on('noteon', ({ pitch, time, velocity, channel }) => noteOn(pitch, time, velocity, channel));
 midi.on('cc', ({ controller, value, time }) => {
   if (![64, 66, 67].includes(controller)) return; // sustain, sostenuto, soft
+  if (sound.isCcEcho(controller, value, time)) return; // the piano repeating a pedal change we sent
+  if (controller === 64) footPedal = value >= 64;
   pedals.set(controller, value);
   record({ time, type: 'cc', controller, value });
 });
@@ -1628,7 +1635,6 @@ midi.on('alloff', () => {
   footPedal = false;
   allOff();
 });
-midi.on('pedal', (down) => (footPedal = down));
 midi.on('message', () => {
   if ($('helpDialog').open) $('monitorLog').textContent = midi.monitor.join('\n');
 });

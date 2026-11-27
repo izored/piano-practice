@@ -26,6 +26,7 @@ export class NotePlayer {
     this.releasePedal();
     this.pedal = [...events].sort((a, b) => a.tick - b.tick || a.value - b.value);
     this.pIdx = 0;
+    this.resync = false;
   }
 
   /** Jump: forget what was playing and continue from this tick (the pedal is set as it is there). */
@@ -39,6 +40,7 @@ export class NotePlayer {
     }
     this.idx = lo;
     this.lastLimit = tick;
+    this.resync = false;
     // the pedal in force just before this tick
     const state = new Map();
     let p = 0;
@@ -63,6 +65,14 @@ export class NotePlayer {
    */
   update(limit, now, { tempoMap, tempo, maxLag }) {
     if (limit < this.lastLimit - 1) this.seek(limit);
+    else if (this.resync && limit > this.lastLimit) {
+      // stopped (pause, Listen, hidden window) and the music goes on again: press the pedal
+      // again if it is down here. Not while paused (the clock has not moved).
+      const state = new Map();
+      for (let p = 0; p < this.pIdx; p++) state.set(this.pedal[p].controller, this.pedal[p].value);
+      for (const [controller, value] of state) if (value >= 64) this.sendPedal(controller, value);
+      this.resync = false;
+    }
     // pedal first: a release at a change point clears the old harmony before the new notes
     while (this.pIdx < this.pedal.length && this.pedal[this.pIdx].tick <= limit) {
       const e = this.pedal[this.pIdx++];
@@ -106,6 +116,7 @@ export class NotePlayer {
 
   stop() {
     this.releasePedal();
+    this.resync = true;
     for (const pitch of this.active.keys()) this.sound.noteOff(pitch);
     this.active.clear();
   }

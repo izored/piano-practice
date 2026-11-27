@@ -126,12 +126,14 @@ export class SheetView {
     let prevSig = null;
     const prevClef = { R: null, L: null };
     const lowNotes = []; // lower staff notes with their ticks, for the pedal line
+    let lastLow = null;
 
     model.bars.forEach((bar, i) => {
       const w = barW + (i === 0 ? firstExtra : 0);
       const sig = `${bar.numerator}/${bar.denominator}`;
       const up = new VF.Stave(x, top, w);
       const low = new VF.Stave(x, top + STAFF_GAP, w);
+      lastLow = low;
       for (const [hand, stave] of [['R', up], ['L', low]]) {
         const clef = bar.clefs[hand];
         if (i === 0) stave.addClef(clef);
@@ -218,37 +220,74 @@ export class SheetView {
       for (const t of ties) t.setContext(ctx).draw();
       x += w;
     });
-    if (pedal && pedal.intervals.length && lowNotes.length) this.drawPedal(VF, ctx, piece, lowNotes, pedal);
+    if (pedal && pedal.intervals.length && lowNotes.length) {
+      try {
+        this.drawPedal(g, piece, lowNotes, pedal, lastLow, x, model.bars[n - 1]);
+      } catch {
+        // a pedal mark that cannot be placed is left out rather than breaking the sheet
+      }
+    }
   }
 
   /**
-   * "Ped." and a bracket under the lower staff, with a notch where the pedal changes.
-   * A suggested (automatic) pedal is drawn in grey.
+   * "Ped." and a line under the lower staff: a notch where the pedal changes, a hook where it
+   * comes up; a pedal still down at the end of the line runs to the edge. A suggested pedal is grey.
    */
-  drawPedal(VF, ctx, piece, lowNotes, pedal) {
+  drawPedal(g, piece, lowNotes, pedal, lowStave, endX, lastBar) {
     const unit = piece.ppq / 8;
     const delay = Math.max(1, Math.round(piece.ppq / 16));
-    const notes = lowNotes.slice().sort((a, b) => a.tick - b.tick);
-    const first = notes[0], last = notes[notes.length - 1];
-    const at = (t) => notes.find((n) => n.tick >= t - unit / 2) || null;
-    const seq = [];
-    for (const iv of pedal.intervals) {
-      const down = iv.down - delay <= first.tick ? first : at(iv.down - delay);
-      const up = iv.up > last.tick + unit ? last : at(iv.up) || last;
-      if (!down || !up || up.tick <= down.tick) continue;
-      if (seq.length && down.tick < seq[seq.length - 1].tick) continue; // keep the line going left to right
-      seq.push(down, up);
-    }
-    if (seq.length < 2) return;
+    const notes = lowNotes.map((n) => ({ tick: n.tick, x: n.note.getAbsoluteX() })).sort((a, b) => a.tick - b.tick);
+    const lineStart = notes[0].x - 12;
+    const lineEnd = endX - 4;
+    const sysStart = notes[0].tick;
+    const sysEnd = lastBar.startTick + (piece.bars[lastBar.number - 1].endTick - piece.bars[lastBar.number - 1].startTick);
+    const xAt = (t) => {
+      const n = notes.find((m) => m.tick >= t - unit / 2);
+      return n ? n.x : null;
+    };
+    const y = lowStave.getYForBottomText((pedal.line || 0) + 3);
     const color = pedal.suggested ? '#8a8f98' : INK;
-    ctx.save();
-    ctx.setFillStyle(color);
-    ctx.setStrokeStyle(color);
-    const mark = new VF.PedalMarking(seq.map((n) => n.note));
-    mark.setType(VF.PedalMarking.type.MIXED);
-    mark.setLine(pedal.line || 0);
-    mark.render_options.color = color;
-    mark.setContext(ctx).draw();
-    ctx.restore();
+    g.save();
+    g.strokeStyle = color;
+    g.fillStyle = color;
+    g.lineWidth = 1.2;
+    g.font = 'italic 700 14px Georgia, "Times New Roman", serif';
+    const textW = g.measureText ? g.measureText('Ped.').width || 30 : 30;
+    const ivs = pedal.intervals;
+    for (let i = 0; i < ivs.length; i++) {
+      const iv = ivs[i];
+      if (iv.up <= sysStart || iv.down - delay >= sysEnd) continue; // on another line
+      const fromChange = i > 0 && ivs[i - 1].up === iv.down - delay;
+      const toChange = i + 1 < ivs.length && ivs[i + 1].down - delay === iv.up && ivs[i + 1].down < sysEnd;
+      const atStart = iv.down - delay <= sysStart;
+      const continued = iv.down - delay < sysStart - unit / 2; // pressed on an earlier line
+      const x0 = atStart ? lineStart : xAt(iv.down - delay);
+      if (x0 == null) continue;
+      const x1 = iv.up >= sysEnd ? lineEnd : Math.min(lineEnd, xAt(iv.up) ?? lineEnd);
+      let from = x0;
+      // "Ped." at a fresh press, including one at the start of a line; a pedal carried over from
+      // the line before just runs in from the edge
+      if (atStart ? !continued : !fromChange) {
+        g.fillText('Ped.', x0 - 4, y + 4);
+        from = x0 + textW;
+      }
+      const to = toChange ? x1 - 5 : x1;
+      g.beginPath();
+      if (to > from) {
+        g.moveTo(from, y);
+        g.lineTo(to, y);
+      }
+      if (toChange) {
+        // the notch: lift and press again
+        g.moveTo(x1 - 5, y);
+        g.lineTo(x1, y - 8);
+        g.lineTo(x1 + 5, y);
+      } else if (iv.up < sysEnd) {
+        g.moveTo(x1, y);
+        g.lineTo(x1, y - 8);
+      }
+      g.stroke();
+    }
+    g.restore();
   }
 }

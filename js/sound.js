@@ -125,7 +125,16 @@ export class MidiOut {
     this.port = port;
     this.channel = channel;
     this.sounding = new Set();
+    this.pedals = new Map(); // controller -> value we sent (to lift only the pedals we pressed)
     this.error = '';
+  }
+
+  cc(controller, value) {
+    const v = Math.max(0, Math.min(127, Math.round(value)));
+    if (this.send([0xb0 | this.channel, controller & 127, v])) {
+      if (v >= 64) this.pedals.set(controller, v);
+      else this.pedals.delete(controller);
+    }
   }
 
   send(bytes) {
@@ -150,18 +159,21 @@ export class MidiOut {
   }
 
   /**
-   * Release the notes we started. Only with `reset` (output change, page closing, after a take
-   * that used the pedal) also send sustain-off and all-notes-off: some pianos treat incoming MIDI
-   * like their own keyboard, and that would lift your pedal and cut the notes you are holding.
+   * Release the notes we started and lift the pedals we pressed. Only with `reset` (output change,
+   * page closing) also send sustain-off and all-notes-off: some pianos treat incoming MIDI like
+   * their own keyboard, and that would lift your pedal and cut the notes you are holding.
    */
   allOff(reset = false) {
     for (const p of this.sounding) this.send([0x80 | this.channel, p, 0]);
     this.sounding.clear();
-    if (reset || this.pedalUsed) {
+    const lifted = [...this.pedals.keys()];
+    for (const c of lifted) this.cc(c, 0);
+    if (reset) {
       this.send([0xb0 | this.channel, 64, 0]);
       this.send([0xb0 | this.channel, 123, 0]);
-      this.pedalUsed = false;
+      if (!lifted.includes(64)) lifted.push(64);
     }
+    return lifted;
   }
 }
 
@@ -178,6 +190,7 @@ export class Sound {
     this.sentAt = new Map(); // pitch -> time sent to the piano (to ignore the piano echoing it back)
     this.sustain = false;
     this.sustained = new Set();
+    this.ccSentAt = new Map(); // controller -> { t, v } of the last pedal change sent to the piano
   }
 
   /** port: a Web MIDI output, or null for the speakers. */
@@ -218,21 +231,26 @@ export class Sound {
     else this.synth.noteOff(pitch);
   }
 
-  /** A pedal from a recording: exact value to the piano; the speakers only know sustain. */
+  /** A pedal (sustain 64, sostenuto 66, soft 67): exact value to the piano; the speakers only know sustain. */
   cc(controller, value) {
     if (this.midiOut) {
-      this.midiOut.send([0xb0 | this.midiOut.channel, controller & 127, Math.max(0, Math.min(127, value))]);
-      this.midiOut.pedalUsed = true;
+      this.midiOut.cc(controller, value);
+      this.ccSentAt.set(controller, { t: performance.now(), v: Math.round(value) });
     } else if (controller === 64) {
       this.pedal(value >= 64);
     }
   }
 
+  /** The piano sending back a pedal change we just sent it (MIDI thru): not your foot. */
+  isCcEcho(controller, value, now = performance.now()) {
+    const s = this.ccSentAt.get(controller);
+    return !!s && now - s.t < 40 && s.v === value;
+  }
+
   /** Sustain pedal (when playing back a recording). */
   pedal(down) {
     if (this.midiOut) {
-      this.midiOut.send([0xb0 | this.midiOut.channel, 64, down ? 127 : 0]);
-      this.midiOut.pedalUsed = true;
+      this.cc(64, down ? 127 : 0);
       return;
     }
     this.sustain = down;
@@ -245,7 +263,10 @@ export class Sound {
   allOff(reset = false) {
     this.sustain = false;
     this.sustained.clear();
-    if (this.midiOut) this.midiOut.allOff(reset);
+    if (this.midiOut) {
+      const now = performance.now();
+      for (const c of this.midiOut.allOff(reset)) this.ccSentAt.set(c, { t: now, v: 0 }); // so its echo is not your foot
+    }
     this.synth.allOff();
   }
 

@@ -33,34 +33,38 @@ export function intervalsToEvents(intervals) {
 
 /**
  * Suggested "legato" pedal, the way pianists usually pedal an accompaniment: the pedal changes
- * where the harmony changes, read from the left hand (or the whole piece if it has no left hand).
- * The notes of each beat are compared with the previous beat: the pedal changes at the first
- * left-hand note of every bar, and at a beat whose notes are mostly different (a new chord).
- * Moving notes over the same harmony (broken chords, a melody in the left hand) keep the pedal.
- * The pedal comes up exactly at the change and goes down a 32nd later (so the old harmony is
- * cleared), and comes up when the left hand stops sounding (no pedal through silent bars).
+ * where the harmony changes, read from the left hand (or the whole piece if it has no left hand):
+ *   - at the first left-hand note of every bar,
+ *   - inside a bar only when a new, lower bass note arrives, or when a struck chord (two or more
+ *     notes together) brings mostly new notes.
+ * Broken chords and a melody over one harmony keep the pedal. The pedal comes up exactly at the
+ * change and goes down a 64th note later (so the old harmony is cleared), and comes up when the
+ * left hand stops sounding (no pedal through silent bars).
  */
 export function autoPedal(piece) {
   const { ppq, bars } = piece;
   const lh = piece.notes.filter((n) => n.hand === 'L');
   const src = lh.length ? lh : piece.notes;
   if (!src.length) return [];
+  const gap = Math.max(1, Math.round(ppq / 12));
 
-  // onsets per (bar, beat): the first onset tick and the pitch classes played in that beat
+  // per (bar, beat): first onset, lowest pitch, pitch classes, and the pitch classes of struck chords
   const beats = new Map();
-  for (const n of src) {
+  const sorted = [...src].sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
+  for (let i = 0; i < sorted.length; i++) {
+    const n = sorted[i];
     const bar = bars[n.bar];
     const compound = bar.numerator % 3 === 0 && bar.numerator > 3 && bar.denominator >= 8;
     const beatTicks = compound ? bar.beatTicks * 3 : bar.beatTicks;
-    const beat = Math.floor((n.startTick - bar.startTick) / beatTicks);
-    const key = n.bar * 1000 + beat;
-    if (!beats.has(key)) beats.set(key, { bar: n.bar, tick: n.startTick, pcs: new Set() });
+    const key = n.bar * 1000 + Math.floor((n.startTick - bar.startTick) / beatTicks);
+    if (!beats.has(key)) beats.set(key, { bar: n.bar, tick: n.startTick, low: n.pitch, pcs: new Set(), chord: new Set() });
     const b = beats.get(key);
     b.tick = Math.min(b.tick, n.startTick);
+    b.low = Math.min(b.low, n.pitch);
     b.pcs.add(n.pitch % 12);
+    const together = sorted.filter((m) => Math.abs(m.startTick - n.startTick) <= gap && m.pitch !== n.pitch);
+    if (together.length) b.chord.add(n.pitch % 12);
   }
-  // a beat is a new harmony when most of its notes were not in the chord where the pedal last
-  // changed, nor in the beat just before (so a melody over one chord keeps the pedal)
   const mostlyNew = (pcs, ref) => {
     let known = 0;
     for (const x of pcs) if (ref.has(x)) known++;
@@ -69,12 +73,19 @@ export function autoPedal(piece) {
 
   const changes = [];
   let prev = null;
-  let atChange = null;
+  let harmony = new Set();
+  let bass = Infinity;
   for (const b of [...beats.values()].sort((x, y) => x.tick - y.tick)) {
-    const ref = new Set([...(atChange || []), ...(prev ? prev.pcs : [])]);
-    if (!prev || b.bar !== prev.bar || mostlyNew(b.pcs, ref)) {
+    const newBar = !prev || b.bar !== prev.bar;
+    const lowerBass = b.low < bass && b.low % 12 !== bass % 12;
+    const newChord = b.chord.size >= 2 && mostlyNew(b.chord, harmony);
+    if (newBar || lowerBass || newChord) {
       changes.push(b.tick);
-      atChange = b.pcs;
+      harmony = new Set(b.pcs);
+      bass = b.low;
+    } else {
+      for (const x of b.pcs) harmony.add(x);
+      bass = Math.min(bass, b.low);
     }
     prev = b;
   }

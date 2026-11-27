@@ -88,3 +88,36 @@ test('the pedal is pressed and released along the clock, set right after a jump,
   assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 0]], 'always lifted when stopping');
   assert.equal(pl.sustained, false);
 });
+
+test('after a stop the pedal is pressed again only when the music moves on (not while paused)', () => {
+  const s = fakeSound();
+  s.cc = (c, v) => s.log.push(['cc', c, v]);
+  const pl = new NotePlayer(s);
+  pl.setNotes([note(0, 48)]);
+  pl.setPedal([{ tick: 30, controller: 64, value: 127 }, { tick: 1900, controller: 64, value: 0 }]);
+  const opts = { tempoMap, tempo: 1, maxLag: 120 };
+  pl.update(100, 0, opts);
+  pl.stop(); // pause, Listen, hidden window
+  s.log.length = 0;
+  pl.update(100, 50, opts); // still paused: same clock
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [], 'not pressed while paused');
+  pl.update(120, 60, opts); // the music goes on
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 127]], 'pressed again');
+});
+
+test('the piano gets no "all notes off" on a plain stop; only a pedal the app pressed is lifted', async () => {
+  const { Sound } = await import('../js/sound.js');
+  const sent = [];
+  const sound = new Sound();
+  sound.setTarget({ send: (b) => sent.push(b.join(' ')) });
+  sent.length = 0;
+  sound.allOff();
+  assert.deepEqual(sent, [], 'nothing pressed: nothing sent');
+  sound.cc(64, 127);
+  sound.allOff();
+  assert.deepEqual(sent, ['176 64 127', '176 64 0'], 'only our sustain lifted, no CC123');
+  assert.ok(sound.isCcEcho(64, 0), 'the piano sending it back is recognised');
+  sent.length = 0;
+  sound.allOff(true);
+  assert.deepEqual(sent, ['176 64 0', '176 123 0'], 'full reset only when asked');
+});
