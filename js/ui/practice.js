@@ -451,8 +451,8 @@ function mount(app, shell) {
     frame: updateStatus,
     pieceChanged() {
       const e = app.entry;
-      $('pieceTitle').textContent = e.name;
-      $('pieceSource').textContent = SOURCE[e.source] || '';
+      $('pieceTitle').textContent = e.title || e.name;
+      $('pieceSource').textContent = [e.by, SOURCE[e.source]].filter(Boolean).join(' · ');
       $('barTotal').textContent = app.piece.bars.length;
       $('pdfBtn').hidden = !e.pdf;
       stripCells = [];

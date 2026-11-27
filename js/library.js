@@ -23,6 +23,17 @@ export const store = {
   },
 };
 
+// Titles for the demo pieces, which have plain file names (links still use the file name: ?piece=demo-ode-to-joy).
+const DEMO_TITLES = {
+  'demo-ode-to-joy': ['Ode to Joy', 'Ludwig van Beethoven'],
+  'demo-five-finger-warm-up': ['Five-finger warm-up', 'A warm-up from C to G'],
+};
+
+const demoTitle = (p) => {
+  const t = p.folder !== 'my-pieces' && DEMO_TITLES[p.file.replace(/\.(mid|midi)$/i, '')];
+  return t ? { title: t[0], by: t[1] } : {};
+};
+
 export async function listPieces() {
   // Local server: live folder listing. Static hosting (GitHub Pages): pieces/index.json.
   let folder = null;
@@ -40,6 +51,7 @@ export async function listPieces() {
   const folderEntries = (folder || []).map((p) => ({
     id: (p.folder === 'my-pieces' ? 'mine:' : 'file:') + p.file,
     name: p.file.replace(/\.(mid|midi)$/i, ''),
+    ...demoTitle(p),
     source: p.folder === 'my-pieces' ? 'mine' : 'folder',
     url: p.url,
     pdf: p.pdf || null,

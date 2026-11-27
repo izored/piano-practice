@@ -4,7 +4,11 @@ Learn a piece on your own digital piano. Piano Practice listens to your piano ov
 play (falling notes, an 88-key keyboard and sheet music), waits for you or plays along in time, plays
 the music on your piano so you can hear it first, and remembers which bars give you trouble.
 
-![Piano Practice on Ode to Joy in wait mode: sheet music with the current bar highlighted and a suggested pedal, falling notes with the pedal lane, and the keyboard](docs/screenshot.png)
+![Piano Practice on Ode to Joy in Learn: the sheet music with bar 9 on light blue and a suggested pedal, the line that says what to play with each hand, the bar strip, the dock with Hands, play and speed, and the keyboard with the keys to play in blue and amber](docs/screenshot.png)
+
+| Home | Falling notes | Sound and pedal |
+|---|---|---|
+| ![Home: continue where you left off, the bars worth a few minutes, your pieces, and a footer with who made it](docs/screenshot-home.png) | ![The falling notes coming down to the keys, right hand in blue, left hand in amber, with the pedal lane](docs/screenshot-notes.png) | ![The Sound and pedal panel over Practice: this computer or your piano, volume, the click on every beat, and the pedal as written, suggested or none](docs/screenshot-sound.png) |
 
 **Use it now:** <https://izored.github.io/piano-practice/> in Chrome or Edge, with your piano connected by USB.
 Nothing to install, and nothing leaves your computer. If you like, it can also run as an app with its own window
@@ -15,13 +19,14 @@ and icon (see [Use it as an app](docs/GUIDE.md#use-it-as-an-app-optional)).
 - **Learn** (wait mode): the music waits at every note or chord until you play it. Chords count in any order; wrong keys are shown and never move on.
 - **Play in time** (play-along): the music runs in time after a count-in; each note is judged on time, early, late or missed, with a pass summary that tells you if you rush or drag.
 - **Listen first**: hear the phrase, the bars you chose or the whole piece (on your piano, with its own sound), then carry on where you were. *Play it for me before each round* for call and response.
-- **Hands**: right, left or both; *Other hand plays* while you practise one hand.
+- **Hands**: right, left or both; *The other hand plays along* while you practise one hand.
 - **Bars and speed**: repeat any bars, speed 30-100%, a click on every beat.
 - **Bar stats**: a strip shows where you slip and suggests the bars worth repeating next; Home shows them too.
 - **Sheet music** drawn from the piece, with the current bar highlighted, plus the original PDF if you have it.
 - **Sustain pedal**: as written in the file or suggested, played by Listen and shown on the sheet and in the falling notes.
 - **Record and export**: record yourself (pedals included), play the take back on the piano, save takes and bar ranges as `.mid` files for Studio Pro, MuseScore or the piano.
-- **Any MIDI file**: demo pieces included; add your own.
+- **Any MIDI file**: demo pieces included; add your own from Home, and say which hand is which.
+- **A calm look for every age**: white page, black ink, sky blue for the right hand, amber for the left, big buttons and plain words. Light, dark, or like your computer.
 
 ## Run it on your computer
 

@@ -6,6 +6,8 @@ All notable changes to Piano Practice are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-27
+
 ### Added
 
 - **A new look, "Music Stand":** a white page, black ink, sky blue for the right hand and "now", warm amber for the left hand, the Inter typeface, and big buttons. Every screen is redesigned; every feature, shortcut and link option works as before.
@@ -14,6 +16,10 @@ All notable changes to Piano Practice are listed here. The format follows
 - Settings › Screen › **Look**: Light, Dark, or Like this computer (the default).
 - The pass summary in Play in time is a card with your score, your timing and a next step (a little faster, or slower).
 - A new app icon: three notes climbing, on sky blue.
+- The big play button is there in Learn too: it plays this phrase for you, like `Space`.
+- Click outside a panel to close it.
+- Home has a footer with who made Piano Practice, the links and the licence.
+- The demo pieces show their titles: *Ode to Joy* by Beethoven and the *Five-finger warm-up*.
 
 ### Changed
 
@@ -86,7 +92,8 @@ All notable changes to Piano Practice are listed here. The format follows
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
-[Unreleased]: https://github.com/izored/piano-practice/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/izored/piano-practice/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/izored/piano-practice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/izored/piano-practice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/izored/piano-practice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/izored/piano-practice/compare/v0.1.0...v0.2.0

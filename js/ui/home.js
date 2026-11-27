@@ -50,10 +50,65 @@ function markup() {
       <ul id="homePieces" class="hm-list"></ul>
       <p class="hm-note">To add your own: open a MIDI file, drop one anywhere on this page, or put it in the my-pieces folder when you run the app yourself.</p>
     </section>
+
+    <footer class="hm-foot" aria-label="About Piano Practice">
+      <div class="hm-foot__who">
+        <div class="scr-brand">${logoMark({ size: 26 })}Piano Practice</div>
+        <p class="hm-foot__made">Made by <strong id="homeAboutName">Reda Izo</strong><span id="homeAboutRole">, Creative Director</span></p>
+        <p id="homeAboutBio" class="hm-foot__text">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
+      </div>
+      <nav id="homeAboutLinks" class="hm-foot__links" aria-label="Links"></nav>
+      <p class="hm-foot__small">Free and open source (<a id="homeLicence" class="hm-foot__a" href="https://github.com/izored/piano-practice/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>) · version <span id="homeVersion">–</span> · no account, no tracking: everything stays in this browser.<br>Sheet music with VexFlow and the Bravura font, text in Inter. Provided as is, without any warranty.</p>
+    </footer>
   </main>`;
 }
 
+const safeHref = (u, ...schemes) => {
+  try {
+    const x = new URL(u);
+    return schemes.includes(x.protocol) ? x.href : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The footer: who made it and the links, from brand/about.json (a fork swaps that file for its own). */
+async function renderFooter(app) {
+  $('homeVersion').textContent = app.VERSION;
+  let a = {};
+  try {
+    const res = await fetch('brand/about.json', { cache: 'no-cache' });
+    if (res.ok) a = await res.json();
+  } catch {
+    // the defaults in the markup stay
+  }
+  if (a.name) $('homeAboutName').textContent = a.name;
+  $('homeAboutRole').textContent = a.role ? `, ${a.role}` : '';
+  if (a.bio) $('homeAboutBio').textContent = a.bio;
+  const repo = (safeHref(a.repo, 'https:') || 'https://github.com/izored/piano-practice').replace(/\/+$/, '');
+  $('homeLicence').href = repo + '/blob/main/LICENSE';
+  if (a.license) $('homeLicence').textContent = a.license;
+  const site = safeHref(a.website, 'https:');
+  const links = [
+    site && [new URL(site).host, site],
+    ['Code on GitHub', repo],
+    ['Send feedback', safeHref(a.feedback, 'https:', 'mailto:')],
+    ['Report a problem', repo + '/issues/new'],
+    ['Sponsor', safeHref(a.sponsor, 'https:')],
+    ['Buy me a coffee', safeHref(a.coffee, 'https:')],
+  ].filter((l) => l && l[1]);
+  $('homeAboutLinks').replaceChildren(...links.map(([label, href]) => {
+    const el = document.createElement('a');
+    el.className = 'hm-foot__a';
+    el.href = href;
+    el.textContent = label;
+    if (!href.startsWith('mailto:')) (el.target = '_blank'), (el.rel = 'noopener noreferrer');
+    return el;
+  }));
+}
+
 function mount(app) {
+  renderFooter(app);
   let worth = null; // { from, to } suggested by the slips
 
   $('homeAdd').addEventListener('click', () => app.open('add'));
@@ -83,8 +138,8 @@ function mount(app) {
     }
     const { from, to } = app.range();
     const bars = from === 1 && to === piece.bars.length ? `all ${piece.bars.length} bars` : from === to ? `bar ${from}` : `bars ${from} to ${to}`;
-    $('homeTitle').textContent = e.name;
-    $('homeDetail').textContent = [SOURCE[e.source], bars, HANDS[app.settings.hands], `${app.settings.tempo}% speed`].filter(Boolean).join(' · ');
+    $('homeTitle').textContent = e.title || e.name;
+    $('homeDetail').textContent = [e.by || SOURCE[e.source], bars, HANDS[app.settings.hands], `${app.settings.tempo}% speed`].filter(Boolean).join(' · ');
   }
 
   function renderWorth() {
@@ -137,8 +192,8 @@ function mount(app) {
       const meta = current && app.piece ? `Bars ${app.range().from}–${app.range().to} · ${app.settings.tempo}%` : cfg.from ? `Bars ${cfg.from}–${cfg.to}` : 'Not started';
       b.innerHTML = `<span class="hm-piece__tile" aria-hidden="true">${icon('piano', { size: 28 })}</span><span class="hm-piece__text"><span class="hm-piece__name"></span><span class="hm-piece__sub"></span></span><span class="hm-piece__meta"></span>${icon('open', { size: 20 })}`;
       const [name, sub, metaEl] = [b.querySelector('.hm-piece__name'), b.querySelector('.hm-piece__sub'), b.querySelector('.hm-piece__meta')];
-      if (name) name.textContent = p.source === 'session' ? p.name + ' (this session)' : p.name;
-      if (sub) sub.textContent = SOURCE[p.source] || '';
+      if (name) name.textContent = p.source === 'session' ? p.name + ' (this session)' : p.title || p.name;
+      if (sub) sub.textContent = [p.by, SOURCE[p.source]].filter(Boolean).join(' · ');
       if (metaEl) metaEl.textContent = meta;
       b.addEventListener('click', () => {
         if (!current) app.selectPiece(p.id);
