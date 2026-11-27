@@ -52,13 +52,13 @@ function markup() {
     </section>
 
     <footer class="hm-foot" aria-label="About Piano Practice">
-      <div class="hm-foot__who">
-        <div class="scr-brand">${logoMark({ size: 26 })}Piano Practice</div>
-        <p class="hm-foot__made">Made by <strong id="homeAboutName">Reda Izo</strong><span id="homeAboutRole">, Creative Director</span></p>
-        <p id="homeAboutBio" class="hm-foot__text">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
+      <div class="hm-foot__top">
+        <div class="scr-brand">${logoMark({ size: 24 })}Piano Practice</div>
+        <span id="homeVersion" class="pp-tag pp-tag--quiet">Version</span>
       </div>
+      <p class="hm-foot__who">Made by <strong id="homeAboutName">Reda Izo</strong><span id="homeAboutRole">, Creative Director</span>. <span id="homeAboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</span></p>
       <nav id="homeAboutLinks" class="hm-foot__links" aria-label="Links"></nav>
-      <p class="hm-foot__small">Free and open source (<a id="homeLicence" class="hm-foot__a" href="https://github.com/izored/piano-practice/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>) · version <span id="homeVersion">–</span> · no account, no tracking: everything stays in this browser.<br>Sheet music with VexFlow and the Bravura font, text in Inter. Provided as is, without any warranty.</p>
+      <p class="hm-foot__small">Free and open source, <a id="homeLicence" class="hm-foot__lic" href="https://github.com/izored/piano-practice/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>. No account, no tracking: everything stays in this browser. Sheet music with VexFlow and the Bravura font, text in Inter. Provided as is, without any warranty.</p>
     </footer>
   </main>`;
 }
@@ -74,7 +74,7 @@ const safeHref = (u, ...schemes) => {
 
 /** The footer: who made it and the links, from brand/about.json (a fork swaps that file for its own). */
 async function renderFooter(app) {
-  $('homeVersion').textContent = app.VERSION;
+  $('homeVersion').textContent = `Version ${app.VERSION}`;
   let a = {};
   try {
     const res = await fetch('brand/about.json', { cache: 'no-cache' });
@@ -90,7 +90,7 @@ async function renderFooter(app) {
   if (a.license) $('homeLicence').textContent = a.license;
   const site = safeHref(a.website, 'https:');
   const links = [
-    site && [new URL(site).host, site],
+    site && ['Website', site],
     ['Code on GitHub', repo],
     ['Send feedback', safeHref(a.feedback, 'https:', 'mailto:')],
     ['Report a problem', repo + '/issues/new'],
