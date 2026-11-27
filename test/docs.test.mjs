@@ -17,7 +17,7 @@ test('version is the same in package.json, js/version.js and the latest CHANGELO
 
 test('release notes come from the matching CHANGELOG section', () => {
   const notes = releaseNotes(read('../CHANGELOG.md'), 'v' + VERSION);
-  assert.match(notes, /^### Added/);
+  assert.match(notes, /^### (Added|Changed|Fixed|Removed)/);
   assert.doesNotMatch(notes, /## \[/);
   assert.match(notes, /Full changelog\*\*: https:\/\/github\.com\/izored\/piano-practice\/compare\//);
   assert.throws(() => releaseNotes(read('../CHANGELOG.md'), '9.9.9'));

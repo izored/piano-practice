@@ -1,10 +1,13 @@
 # Changelog
 
-All notable changes to Piano Practice are listed here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/). Each release on GitHub takes its notes from its section below.
+All notable changes to Piano Practice are listed here.
 
-## [Unreleased]
+## [0.5.1] - 2026-11-27
+
+### Changed
+
+- Home's footer is quieter: the links in ink, and the version with the licence and credits at the bottom right.
+- What's new starts straight with the changes.
 
 ## [0.5.0] - 2026-11-27
 
@@ -92,7 +95,7 @@ All notable changes to Piano Practice are listed here. The format follows
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
-[Unreleased]: https://github.com/izored/piano-practice/compare/v0.5.0...HEAD
+[0.5.1]: https://github.com/izored/piano-practice/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/izored/piano-practice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/izored/piano-practice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/izored/piano-practice/compare/v0.2.0...v0.3.0
