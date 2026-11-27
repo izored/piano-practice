@@ -26,6 +26,28 @@
 
 const $ = (id) => document.getElementById(id);
 
+/**
+ * A click outside a panel closes it (on the dimmed page around a modal one, anywhere else for a card).
+ * Only when the press started outside too, so dragging a slider out of the panel does not close it.
+ */
+function lightDismiss(d) {
+  const outside = (e) => {
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let downOutside = false;
+  document.addEventListener('pointerdown', (e) => {
+    downOutside = d.open && (e.target === d || !(d.contains && d.contains(e.target))) && outside(e);
+  }, true);
+  document.addEventListener('click', (e) => {
+    const close = downOutside && d.open && outside(e);
+    downOutside = false;
+    if (!close) return;
+    d.close();
+    // a modal panel swallows this click on the dimmed page; a card lets it through to what was clicked
+  }, true);
+}
+
 export class Shell {
   constructor(modules) {
     this.modules = modules;
@@ -81,6 +103,7 @@ export class Shell {
       if (m.dialog) {
         const d = $(m.dialog);
         d.addEventListener('close', () => this.ui[m.name].closed && this.ui[m.name].closed());
+        lightDismiss(d);
       }
     }
     // after choosing in a dropdown or number box, give the keys back to the shortcuts

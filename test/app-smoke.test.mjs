@@ -158,6 +158,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key('3'); // both hands
   frames(60);
   assert.match(byId('progress').textContent, /Note 1 of/);
+  assert.equal(byId('playBtn').getAttribute('aria-label'), 'Play this phrase for me', 'the big button in Learn');
   const kb = byId('keyboard');
   kb.dispatch('pointerdown', { clientX: 600, clientY: 300, pointerId: 1 });
   frames(2);
@@ -263,6 +264,10 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.equal(JSON.parse(storage.get('pp.settings')).look, 'dark');
   byId('lookLight').click();
   assert.equal(byId('lookLight').getAttribute('aria-pressed'), 'true');
+  // a click on the dimmed page around Settings closes it
+  for (const fn of docListeners.pointerdown || []) fn({ target: byId('settingsDialog'), clientX: 1300, clientY: 500 });
+  for (const fn of docListeners.click || []) fn({ target: byId('settingsDialog'), clientX: 1300, clientY: 500 });
+  assert.equal(byId('settingsDialog').open, false, 'closed by a click outside');
   assert.equal(document.documentElement.dataset.theme, 'light');
 
   const hide = () => {

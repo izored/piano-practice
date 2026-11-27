@@ -13,7 +13,9 @@ dialog.st-sheet[open] { display: flex; flex-wrap: nowrap; }
 #versionBtn.new .st-new { display: inline-flex; }
 .st-main { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: var(--space-7) var(--space-7) var(--space-8); }
 .st-section { max-width: 720px; display: flex; flex-direction: column; gap: var(--space-6); }
-.st-h2 { margin: 0; font: var(--type-title); letter-spacing: var(--type-title-tracking); }
+.st-h2 { margin: 0; padding-right: 56px; font: var(--type-title); letter-spacing: var(--type-title-tracking); }
+/* the close button, at the top right of every page */
+.st-close { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 1; margin: 0; }
 .st-block { display: flex; flex-direction: column; gap: var(--space-2); }
 .st-row { flex-wrap: wrap; min-height: 60px; }
 .st-select { flex: 1 1 220px; max-width: 360px; min-height: var(--touch); border: 0; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 400 16px/1 var(--font-sans); padding: 0 12px; }
@@ -47,4 +49,6 @@ dialog.st-sheet[open] { display: flex; flex-wrap: nowrap; }
   dialog.st-sheet[open] { display: block; }
   .st-nav { max-width: none; max-height: none; }
   .st-main { max-height: none; padding: var(--space-6) var(--space-4) var(--space-8); }
+  .st-close { position: fixed; top: var(--space-3); right: var(--space-3); } /* stays in view while the page scrolls */
+  .st-nav__head { padding-right: 48px; }
 }

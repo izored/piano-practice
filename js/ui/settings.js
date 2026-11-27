@@ -33,13 +33,14 @@ function markup() {
     <nav class="st-nav" aria-label="Settings pages">
       <div class="st-nav__head">
         <h1 id="settingsTitle" class="st-title">Settings</h1>
-        <form method="dialog"><button class="pp-icon-btn" value="close" aria-label="Close settings">${icon('close')}</button></form>
       </div>
       ${SECTIONS.map(([id, label]) => `<button type="button" class="st-nav__item" data-section="${id}" id="stNav-${id}" aria-current="false">${label}</button>`).join('')}
       <div class="st-nav__sep"></div>
       <button id="guideBtn" type="button" class="st-nav__item">Guide</button>
       <button id="versionBtn" type="button" class="st-nav__item">What's new <span class="pp-tag st-new">New</span></button>
     </nav>
+
+    <form method="dialog" class="st-close"><button class="pp-icon-btn" value="close" aria-label="Close settings" title="Close (Esc)">${icon('close')}</button></form>
 
     <div class="st-main" id="settingsMain">
       <section class="st-section" data-page="piano">

@@ -76,7 +76,7 @@ function markup(app) {
       <span class="pp-dock__sep" aria-hidden="true"></span>
       <button id="restartBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Start again" title="Start again (R)">${icon('start-again')}</button>
       <button id="backBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Back one note" title="Back one note (←)">${icon('back-note')}</button>
-      <button id="playBtn" type="button" class="pp-play" aria-label="Start" title="Start or pause (Space)" hidden>${icon('play')}</button>
+      <button id="playBtn" type="button" class="pp-play" aria-label="Start" title="Start or pause (Space)">${icon('play')}</button>
       <button id="skipBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Skip this note" title="Skip this note (→)">${icon('skip-note')}</button>
       <span class="pp-dock__sep" aria-hidden="true"></span>
       <div class="pp-stepper" role="group" aria-label="Speed">
@@ -151,7 +151,13 @@ function mount(app, shell) {
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => app.setMode(b.dataset.mode));
   $('slowerBtn').addEventListener('click', () => app.setTempo(settings.tempo - 5));
   $('fasterBtn').addEventListener('click', () => app.setTempo(settings.tempo + 5));
-  $('playBtn').addEventListener('click', () => app.togglePlay());
+  // the big button does what Space does: Play in time starts / pauses; Learn plays this phrase for you
+  const transport = () => {
+    if (app.listen) app.stopListen();
+    else if (app.isPlay()) app.togglePlay();
+    else app.startListen();
+  };
+  $('playBtn').addEventListener('click', transport);
   $('restartBtn').addEventListener('click', () => app.restart());
   $('backBtn').addEventListener('click', () => app.back());
   $('skipBtn').addEventListener('click', () => app.skip());
@@ -182,9 +188,10 @@ function mount(app, shell) {
 
     const play = app.isPlay();
     const running = !!engine && play && !engine.paused;
-    $('playBtn').hidden = !play;
-    $('playBtn').setAttribute('aria-label', running ? 'Pause' : 'Start');
-    const want = running ? 'pause' : 'play';
+    const label = app.listen ? 'Stop' : play ? (running ? 'Pause' : 'Start') : 'Play this phrase for me';
+    $('playBtn').setAttribute('aria-label', label);
+    $('playBtn').title = (play ? label : 'Hear this phrase, then play it') + ' (Space)';
+    const want = running || app.listen ? 'pause' : 'play';
     if (want !== playIcon) $('playBtn').innerHTML = icon(want);
     playIcon = want;
     $('backBtn').hidden = play;
@@ -421,11 +428,7 @@ function mount(app, shell) {
     if (k === ' ' && e.repeat) return e.preventDefault(); // holding Space must not toggle over and over
     if (k === ' ' && t.matches('button')) t.blur(); // Space is the transport, not "click the focused button"
     if (k === 'r' || k === 'R') app.restart();
-    else if (k === ' ') {
-      if (app.listen) app.stopListen(); // Space always stops a Listen
-      else if (app.isPlay()) app.togglePlay(); // play in time: start / pause
-      else app.startListen(); // learn: hear this phrase, then carry on
-    }
+    else if (k === ' ') transport(); // stops a Listen; Play in time: start / pause; Learn: hear this phrase
     else if (k === 'h' || k === 'H') app.toggleListen();
     else if (k === 'Escape' && app.listen) app.stopListen();
     else if (k === 'ArrowLeft') app.back();
