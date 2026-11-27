@@ -1,2 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/panel-pass.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* Pass summary (js/ui/panel-pass.js): a card over Practice, opened without stopping the music. */
+dialog.ps-card { position: fixed; inset: 84px var(--space-6) auto auto; margin: 0; width: min(440px, calc(100vw - 32px)); z-index: 4; }
+.ps-meta { margin: 0; }
+.ps-score { margin: 0; font: var(--type-score); letter-spacing: var(--type-score-tracking); font-variant-numeric: tabular-nums; }
+.ps-line { margin: 6px 0 0; font: var(--type-instruction); }
+.ps-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.ps-count { padding: 14px 12px; border-radius: 14px; background: var(--surface); }
+.ps-count__num { margin: 0; font: 700 28px/32px var(--font-sans); font-variant-numeric: tabular-nums; }
+.ps-count__label { margin: 4px 0 0; font: var(--type-caption); color: var(--graphite); }
+.ps-timing__track { position: relative; height: 8px; border-radius: 4px; background: var(--mist); }
+.ps-timing__beat { position: absolute; left: 50%; top: -6px; width: 2px; height: 20px; margin-left: -1px; background: var(--ink); }
+.ps-timing__mark { position: absolute; left: 50%; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 3px var(--paper); }
+.ps-timing__labels { display: flex; justify-content: space-between; margin-top: 10px; font: var(--type-caption); color: var(--graphite); }
+.ps-wrong { margin: 0; display: flex; align-items: center; gap: 8px; font: 400 15px/22px var(--font-sans); color: var(--ink-2); }
+.ps-wrong__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--signal-wrong); }
+.ps-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ps-actions .pp-btn { flex: 1; }
+@media (max-width: 520px) { dialog.ps-card { inset: auto 0 0 0; width: 100vw; } }

@@ -66,7 +66,6 @@ function markup(app) {
       <span class="pr-strip__label">Bars</span>
       <div id="barStrip" class="bar-strip" role="img" aria-label="Practice stats per bar" title="Click a bar to repeat it, drag across bars to repeat several"></div>
       <span id="rangeText" class="pr-strip__range"></span>
-      <div class="slot" id="slot-bars-meta"></div>
     </div>
   </div>
 

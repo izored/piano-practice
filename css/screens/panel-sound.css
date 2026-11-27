@@ -1,2 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/panel-sound.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* Sound and pedal (js/ui/panel-sound.js). */
+.sd-out { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0 var(--space-1); font: var(--type-body); }
+.sd-select { flex: 1; min-height: var(--touch); max-width: none; border: 0; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 400 16px/1 var(--font-sans); padding: 0 12px; }
+.sd-note { margin: var(--space-2) 0 0 var(--space-1); }
+.sd-vol { gap: 14px; }
+.sd-vol input[type="range"] { flex: 1; width: auto; accent-color: var(--sky); }
+.sd-test { min-height: 36px; padding: 0 14px; background: var(--paper); font-size: 15px; }
+.sd-pedal { display: grid; gap: var(--space-2); }
+.sd-pedal .pp-option[aria-disabled="true"] { opacity: 0.55; cursor: default; }

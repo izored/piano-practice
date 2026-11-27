@@ -1,39 +1,76 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Listen first: hear this phrase, the bars being repeated or the whole piece, only your hand or both,
-// and hearing it before each round. (Today inline in the Practice controls; a panel in the redesign.)
+// Listen first: hear this phrase, the bars you chose or the whole piece, only your hand or both, and
+// having it played before each round. Opened from "Listen first" next to the piece title.
+import { barIndexAt } from '../piece.js';
+import { icon } from './icons.js';
+
 const $ = (id) => document.getElementById(id);
+const WHAT = [
+  ['phrase', 'This phrase', 'listenPhrase'],
+  ['range', 'The bars you chose', 'listenRange'],
+  ['piece', 'The whole piece', 'listenPiece'],
+];
 
 function markup() {
-  return {
-    'slot-listen': `
-    <div class="group listen-group">
-      <button id="listenBtn" type="button" title="Hear it (H, or Space in wait mode). It plays on the Sound output, e.g. your piano, then you carry on where you were.">♪ Listen</button>
-      <label for="listenWhat" class="sr">What to listen to</label>
-      <select id="listenWhat" title="What Listen plays">
-        <option value="phrase">this phrase (2 bars)</option>
-        <option value="range">the loop range</option>
-        <option value="piece">the whole piece</option>
-      </select>
-      <label class="check" title="Listen to the hand you practise only, instead of both hands"><input id="listenMineChk" type="checkbox"> my hand only</label>
-      <label class="check" title="Before every pass of the loop, the app plays it first, then it is your turn"><input id="echoChk" type="checkbox"> Hear before each pass</label>
-    </div>`,
-  };
+  return `
+  <dialog id="listenDialog" class="pp-panel pn-dialog" aria-labelledby="listenTitle">
+    <div class="pp-panel__head">
+      <h2 id="listenTitle" class="pp-panel__title">Listen first</h2>
+      <form method="dialog"><button class="pp-icon-btn" value="close" aria-label="Close">${icon('close')}</button></form>
+    </div>
+    <p id="listenNote" class="pp-panel__note">Hear it, then carry on where you were.</p>
+    <div class="ls-options" role="radiogroup" aria-label="What to play">
+      ${WHAT.map(([v, t, id]) => `<button id="${id}" type="button" class="pp-option" role="radio" aria-checked="false" data-what="${v}"><span><span class="pp-option__title">${t}</span><span class="pp-option__sub" id="${id}Sub"></span></span></button>`).join('')}
+    </div>
+    <div class="pp-group">
+      <div class="pp-row"><span id="listenMineLabel">Only my hand</span><button id="listenMineChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="listenMineLabel"></button></div>
+      <div class="pp-row"><span id="echoLabel">Play it for me before each round<span class="pp-row__sub">In Play in time, then it is your turn</span></span><button id="echoChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="echoLabel"></button></div>
+    </div>
+    <button id="listenBtn" type="button" class="pp-btn pp-btn--primary pp-btn--lg ls-go" title="H, or Space in Learn">${icon('listen')}<span id="listenBtnText">Play it for me</span></button>
+  </dialog>`;
 }
 
-function mount(app) {
-  $('listenBtn').addEventListener('click', () => app.toggleListen());
-  $('listenWhat').addEventListener('change', (e) => app.setSetting('listenWhat', e.target.value));
-  $('listenMineChk').addEventListener('change', (e) => app.setSetting('listenMine', e.target.checked));
-  $('echoChk').addEventListener('change', (e) => app.setSetting('echo', e.target.checked));
-  return {
-    sync() {
-      const s = app.settings;
-      $('listenWhat').value = s.listenWhat;
-      $('listenMineChk').checked = s.listenMine;
-      $('echoChk').checked = s.echo;
-      $('listenBtn').textContent = app.listen ? '■ Stop' : '♪ Listen';
-    },
-  };
+/** The "Listen first" button next to the piece title. */
+function slots() {
+  return { 'slot-listen': `<button id="listenOpen" type="button" class="pp-btn pp-btn--outline" title="Hear it first (H)">${icon('listen')}<span id="listenOpenText">Listen first</span></button>` };
 }
 
-export default { name: 'listen', kind: 'slots', markup, mount };
+function mount(app, shell) {
+  const dialog = $('listenDialog');
+  const s = app.settings;
+
+  $('listenOpen').addEventListener('click', () => (app.listen ? app.stopListen() : shell.open('listen')));
+  for (const [v, , id] of WHAT) $(id).addEventListener('click', () => (app.setSetting('listenWhat', v), sync()));
+  $('listenMineChk').addEventListener('click', () => (app.setSetting('listenMine', !s.listenMine), sync()));
+  $('echoChk').addEventListener('click', () => app.setSetting('echo', !s.echo));
+  $('listenBtn').addEventListener('click', () => {
+    if (dialog.open) dialog.close(); // so the music and the shortcuts are there while it plays
+    app.toggleListen();
+  });
+
+  function describe() {
+    const piece = app.piece;
+    const engine = app.engine;
+    if (!piece || !engine) return;
+    const bar = piece.bars[barIndexAt(piece.bars, Math.max(0, engine.clock))].number;
+    const next = Math.min(piece.bars.length, bar + 1);
+    const { from, to } = app.range();
+    $(WHAT[0][2] + 'Sub').textContent = bar === next ? `Bar ${bar}` : `Bars ${bar} and ${next}`;
+    $(WHAT[1][2] + 'Sub').textContent = from === to ? `Bar ${from}` : `Bars ${from} to ${to}`;
+    $(WHAT[2][2] + 'Sub').textContent = `${piece.bars.length} bars, at ${s.tempo}% speed`;
+    $('listenNote').textContent = `Hear it ${app.sound.target === 'midi' ? 'on your piano' : 'on this computer'}, then carry on from bar ${bar}.`;
+  }
+
+  function sync() {
+    for (const [v, , id] of WHAT) $(id).setAttribute('aria-checked', String(s.listenWhat === v));
+    $('listenMineChk').setAttribute('aria-checked', String(!!s.listenMine));
+    $('echoChk').setAttribute('aria-checked', String(!!s.echo));
+    $('listenBtnText').textContent = app.listen ? 'Stop' : 'Play it for me';
+    $('listenOpenText').textContent = app.listen ? 'Stop listening' : 'Listen first';
+    if (dialog.open) describe();
+  }
+
+  return { sync, opened: describe };
+}
+
+export default { name: 'listen', kind: 'dialog', dialog: 'listenDialog', markup, slots, mount };

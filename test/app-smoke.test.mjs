@@ -191,8 +191,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key(']');
   // other hand plays along (practising the right hand), on the speakers
   key('1');
-  byId('accompChk').checked = true;
-  byId('accompChk').dispatch('change');
+  byId('accompChk').click(); // the switch: on
   frames(200);
   byId('testSoundBtn').click();
   key('w'); // back to wait mode
@@ -208,11 +207,11 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   byId('recBtn').click();
   assert.equal(byId('saveTakeBtn').disabled, false, 'take ready');
   byId('playTakeBtn').click();
-  assert.equal(byId('playTakeBtn').textContent, '■ Stop take');
+  assert.equal(byId('playTakeText').textContent, 'Stop');
   frames(120);
   await new Promise((r) => setTimeout(r, 1600));
   frames(2);
-  assert.equal(byId('playTakeBtn').textContent, '▶ Take', 'take finished');
+  assert.equal(byId('playTakeText').textContent, 'Play it back', 'take finished');
   byId('saveTakeBtn').click();
   byId('exportBarsBtn').click();
   assert.equal(downloads.length, 2);
@@ -223,7 +222,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key('h');
   frames(5);
   assert.match(byId('nextNotes').innerHTML, /Listening to bars? \d/);
-  assert.equal(byId('listenBtn').textContent, '■ Stop');
+  assert.equal(byId('listenBtnText').textContent, 'Stop');
   frames(600); // 2 bars at 60 BPM = 8 s
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'listen finished by itself');
   assert.equal(byId('progress').textContent, before, 'back at the same note');
@@ -234,8 +233,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(3);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/);
   // hear-before-each-pass in play-along
-  byId('echoChk').checked = true;
-  byId('echoChk').dispatch('change');
+  byId('echoChk').click(); // Play it for me before each round: on
   key('p');
   key(' ');
   frames(3);
@@ -277,8 +275,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
     for (const fn of docListeners.visibilitychange || []) fn();
   };
   // suggested pedal for this piece: Listen holds the pedal and shows it
-  byId('pedalSelect').value = 'auto';
-  byId('pedalSelect').dispatch('change');
+  byId('pedalAuto').click();
   key('w');
   frames(3);
   key('h');

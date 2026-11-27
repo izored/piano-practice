@@ -1,57 +1,116 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sound and pedal: where the app plays (speakers or the piano), the volume, the other hand playing
-// along and the sustain pedal of this piece. (Today inline in the Practice controls; a panel in the redesign.)
+// Sound and pedal: where the app plays (this computer or your piano), the volume, the other hand
+// playing along, a click on every beat, and the sustain pedal of this piece. Opened from Sound in the top bar.
+import { icon } from './icons.js';
+
 const $ = (id) => document.getElementById(id);
+const PEDAL = [
+  ['file', 'As written', 'pedalFile'],
+  ['auto', 'Suggested', 'pedalAuto'],
+  ['off', 'None', 'pedalOff'],
+];
 
 function markup() {
-  return {
-    'slot-sound': `
-    <div class="group sound-group">
-      <span class="label">Sound</span>
-      <label for="outputSelect" class="sr">Sound output</label>
-      <select id="outputSelect" title="Where the app plays notes: the computer speakers, or your piano over MIDI (it then plays with its own sound)"></select>
-      <button id="testSoundBtn" type="button" class="small" title="Play a short chord on the selected output">Test</button>
-      <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Playback volume" title="Playback volume">
-      <label class="check" id="accompLabel" title="While you practise one hand, the app plays the other one"><input id="accompChk" type="checkbox"> Other hand plays</label>
-      <label for="pedalSelect" class="sr">Sustain pedal</label>
-      <select id="pedalSelect" title="Sustain pedal for this piece: what the app plays (Listen, Other hand plays) and the pedal marks on the sheet">
-        <option value="file">Pedal as written</option>
-        <option value="auto">Suggested pedal</option>
-        <option value="off">No pedal</option>
-      </select>
-      <label class="check" title="A click on every beat while you play in time (M)"><input id="metroChk" type="checkbox"> Click on every beat</label>
-    </div>`,
-  };
+  return `
+  <dialog id="soundDialog" class="pp-panel pn-dialog" aria-labelledby="soundTitle">
+    <div class="pp-panel__head">
+      <h2 id="soundTitle" class="pp-panel__title">Sound and pedal</h2>
+      <form method="dialog"><button class="pp-icon-btn" value="close" aria-label="Close">${icon('close')}</button></form>
+    </div>
+    <div>
+      <p class="pp-group__title">Play the music on</p>
+      <div class="pp-seg pp-seg--block" role="group" aria-label="Play the music on">
+        <button id="outComputer" type="button" class="pp-seg__opt" aria-pressed="true">This computer</button>
+        <button id="outPiano" type="button" class="pp-seg__opt" aria-pressed="false">My piano</button>
+      </div>
+      <p id="outRow" class="sd-out" hidden><label for="outputSelect">Which one </label><select id="outputSelect" class="sd-select"></select></p>
+      <p id="outNote" class="pp-panel__note sd-note" hidden>Connect your piano to play the music on it.</p>
+    </div>
+    <div class="pp-group">
+      <div class="pp-row sd-vol">
+        <label for="volume">Volume</label>
+        <input id="volume" type="range" min="0" max="100" step="5" value="80">
+        <button id="testSoundBtn" type="button" class="pp-btn sd-test" title="Play a short chord">Test</button>
+      </div>
+      <div class="pp-row" id="accompLabel">
+        <span id="accompText">The other hand plays along<span class="pp-row__sub">While you practise one hand</span></span>
+        <button id="accompChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="accompText"></button>
+      </div>
+      <div class="pp-row">
+        <span id="metroText">Click on every beat<span class="pp-row__sub">While you play in time (M)</span></span>
+        <button id="metroChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="metroText"></button>
+      </div>
+    </div>
+    <div>
+      <p class="pp-group__title">Sustain pedal</p>
+      <div class="sd-pedal" role="radiogroup" aria-label="Sustain pedal">
+        ${PEDAL.map(([v, t, id]) => `<button id="${id}" type="button" class="pp-option" role="radio" aria-checked="false" data-pedal="${v}"><span><span class="pp-option__title">${t}</span><span class="pp-option__sub" id="${id}Sub"></span></span></button>`).join('')}
+      </div>
+    </div>
+    <p class="pp-panel__note">The pedal is what the app plays (Listen, the other hand) and the marks on the sheet music.</p>
+  </dialog>`;
 }
 
-function mount(app) {
-  $('outputSelect').addEventListener('change', (e) => app.setOutput(e.target.value));
+/** The Sound button in the Practice top bar. */
+function slots() {
+  return { 'slot-sound': `<button id="soundBtn" type="button" class="pp-btn" title="Sound and pedal">${icon('sound')}Sound</button>` };
+}
+
+function mount(app, shell) {
+  const s = app.settings;
+  $('soundBtn').addEventListener('click', () => shell.open('sound'));
+  const output = (id) => Promise.resolve(app.setOutput(id)).then(renderOutput);
+  $('outComputer').addEventListener('click', () => output(''));
+  $('outPiano').addEventListener('click', () => {
+    const outs = app.midi.outputs;
+    if (app.currentOutput() || !outs.length) return;
+    // the output of the piano you play on, rather than a software synth such as Windows' GS Wavetable
+    const word = String(app.midi.selectedName || '').toLowerCase().split(/\s+/)[0];
+    const pick = (word && outs.find((o) => o.name.toLowerCase().includes(word))) || outs.find((o) => !/wavetable|microsoft gs/i.test(o.name)) || outs[0];
+    output(pick.id);
+  });
+  $('outputSelect').addEventListener('change', (e) => output(e.target.value));
   $('testSoundBtn').addEventListener('click', () => app.testSound());
   $('volume').addEventListener('input', (e) => app.setSetting('volume', Number(e.target.value)));
-  $('accompChk').addEventListener('change', (e) => app.setAccomp(e.target.checked));
-  $('pedalSelect').addEventListener('change', (e) => app.setPedalMode(e.target.value));
-  $('metroChk').addEventListener('change', (e) => app.setSetting('metronome', e.target.checked));
+  $('accompChk').addEventListener('click', () => app.setAccomp(!s.accomp));
+  $('metroChk').addEventListener('click', () => app.setSetting('metronome', !s.metronome));
+  for (const [v, , id] of PEDAL) {
+    $(id).addEventListener('click', () => {
+      if ($(id).getAttribute('aria-disabled') === 'true') return;
+      app.setPedalMode(v);
+    });
+  }
+
+  function renderOutput() {
+    const outs = app.midi.outputs;
+    const cur = app.currentOutput();
+    $('outComputer').setAttribute('aria-pressed', String(!cur));
+    $('outPiano').setAttribute('aria-pressed', String(!!cur));
+    $('outPiano').disabled = !outs.length;
+    $('outNote').hidden = !!outs.length;
+    $('outRow').hidden = !cur || outs.length < 2;
+    $('outputSelect').replaceChildren(...outs.map((o) => new Option(o.name, o.id)));
+    if (cur) $('outputSelect').value = cur.id;
+  }
 
   return {
     sync() {
-      const s = app.settings;
-      $('accompChk').checked = s.accomp;
+      $('accompChk').setAttribute('aria-checked', String(!!s.accomp));
+      $('metroChk').setAttribute('aria-checked', String(!!s.metronome));
       $('volume').value = s.volume;
-      $('metroChk').checked = s.metronome;
       $('accompLabel').hidden = s.hands === 'RL';
       if (!app.piece) return;
-      const sel = $('pedalSelect');
-      if (sel.options && sel.options[0]) sel.options[0].textContent = app.hasWrittenPedal() ? 'Pedal as written' : 'Pedal as written (none in this file)';
-      sel.value = app.pedalMode();
+      const mode = app.pedalMode();
+      const written = app.hasWrittenPedal();
+      for (const [v, , id] of PEDAL) $(id).setAttribute('aria-checked', String(mode === v));
+      $('pedalFile').setAttribute('aria-disabled', String(!written && mode !== 'file'));
+      $('pedalFileSub').textContent = written ? 'The pedal marks from the file.' : 'This piece has no pedal in its file.';
+      $('pedalAutoSub').textContent = 'Changes with the left-hand harmony, about once a bar. Shown in grey.';
+      $('pedalOffSub').textContent = 'Choose this if you pedal yourself.';
     },
-    outputsChanged() {
-      const sel = $('outputSelect');
-      const outs = app.midi.outputs;
-      sel.replaceChildren(new Option('Computer speakers', ''), ...outs.map((o) => new Option(o.name, o.id)));
-      const cur = app.currentOutput();
-      sel.value = cur ? cur.id : '';
-    },
+    outputsChanged: renderOutput,
+    opened: renderOutput,
   };
 }
 
-export default { name: 'sound', kind: 'slots', markup, mount };
+export default { name: 'sound', kind: 'dialog', dialog: 'soundDialog', markup, slots, mount };

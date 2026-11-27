@@ -1,2 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/panel-record.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* Record yourself (js/ui/panel-record.js), and its button in the Practice top bar. */
+.pr-rec__dot { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--ink); }
+.pr-rec.on .pr-rec__dot { animation: pp-pulse 1.2s ease-in-out infinite; }
+.pr-rec.on { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .pr-rec.on .pr-rec__dot { animation: none; } }
+
+.rc-start { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; text-align: center; }
+.rc-big { width: 76px; height: 76px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--ink); cursor: pointer; }
+.rc-big__mark { width: 26px; height: 26px; border-radius: 50%; background: var(--on-ink); }
+.rc-big.on .rc-big__mark { border-radius: 6px; }
+.rc-start__title { margin: 0; font: 600 19px/26px var(--font-sans); font-variant-numeric: tabular-nums; }
+.rc-start__sub { margin: 0; max-width: 340px; font: 400 15px/22px var(--font-sans); color: var(--graphite); }
+.rc-sep { height: 1px; background: var(--line); }
+.rc-take { padding: var(--space-4); display: flex; flex-direction: column; gap: 12px; }
+.rc-take__title { margin: 0; font: 600 17px/24px var(--font-sans); }
+.rc-take__sub { margin: 2px 0 0; font: 400 15px/22px var(--font-sans); color: var(--graphite); }
+.rc-take__buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.rc-white { background: var(--paper); }
+.rc-bars { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 0; }
+.rc-bars .pp-icon-btn { background: var(--mist); }
