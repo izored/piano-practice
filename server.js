@@ -26,6 +26,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
@@ -81,8 +82,9 @@ const server = http.createServer((req, res) => {
   }
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.normalize(path.join(ROOT, rel));
-  // Windows paths are case-insensitive: block .GIT as well as .git
-  if (!file.startsWith(ROOT + path.sep) || /[\\/]\.(git|claude)([\\/]|$)/i.test(file)) {
+  // Windows paths are case-insensitive: block .GIT as well as .git. Only inside the app folder,
+  // so the app still runs from a checkout that itself sits under a .claude folder (a worktree).
+  if (!file.startsWith(ROOT + path.sep) || /(^|[\\/])\.(git|claude)([\\/]|$)/i.test(file.slice(ROOT.length))) {
     res.writeHead(403).end();
     return;
   }

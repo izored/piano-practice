@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The shell (js/ui/shell.js): one screen at a time, panels as <dialog>.
+   The containers, screens and slots add no box of their own, so the markup inside lays out
+   as if they were not there (the body's flex column still sees the top bar, the stage, the keys). */
+#app, #panels { display: contents; }
+.screen { display: contents; }
+.screen[hidden] { display: none !important; }
+.slot { display: contents; }

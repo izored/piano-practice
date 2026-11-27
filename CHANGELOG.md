@@ -6,6 +6,15 @@ All notable changes to Piano Practice are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings > Look: Light, Dark, or Like this computer (the default). The new look follows it as the screens are redesigned.
+- The Inter typeface ships with the app, so it works offline.
+
+### Changed
+
+- Under the hood, the interface is split into one module per screen and panel (`js/ui/`), ready for the redesign. Everything works as before.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added

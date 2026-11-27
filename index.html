@@ -10,254 +10,44 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#161920">
   <meta name="description" content="Learn a piece on your own digital piano: wait mode, play-along, listen on the piano, bar stats, sheet music.">
+  <script>
+    // the Look setting, before the page paints (js/ui/theme.js keeps it up to date)
+    try {
+      const look = (JSON.parse(localStorage.getItem('pp.settings') || '{}').look) || 'auto';
+      const dark = look === 'dark' || (look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    } catch (e) { document.documentElement.dataset.theme = 'light'; }
+  </script>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/screens/connect.css">
+  <link rel="stylesheet" href="css/screens/help.css">
+  <link rel="stylesheet" href="css/screens/home.css">
+  <link rel="stylesheet" href="css/screens/practice.css">
+  <link rel="stylesheet" href="css/screens/panel-bars.css">
+  <link rel="stylesheet" href="css/screens/panel-listen.css">
+  <link rel="stylesheet" href="css/screens/panel-sound.css">
+  <link rel="stylesheet" href="css/screens/panel-record.css">
+  <link rel="stylesheet" href="css/screens/panel-pass.css">
+  <link rel="stylesheet" href="css/screens/panel-add.css">
+  <link rel="stylesheet" href="css/screens/panel-hands.css">
+  <link rel="stylesheet" href="css/screens/settings.css">
+  <link rel="stylesheet" href="css/screens/guide.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">Piano Practice <button id="versionBtn" type="button" class="version" title="What's new">v</button></div>
-
-    <div class="group piece-group">
-      <label for="pieceSelect" class="sr">Piece</label>
-      <select id="pieceSelect" title="Your pieces (my-pieces/ folder), demo pieces, and files you opened"></select>
-      <button id="openBtn" type="button" title="Open a .mid file (or drop one on the page)">Open MIDI…</button>
-      <button id="partsBtn" type="button" title="Which part is the right hand, which is the left">Hands…</button>
-      <button id="pdfBtn" type="button" title="Open the original sheet music (PDF) at the page of the current bar" hidden>PDF</button>
-      <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
-    </div>
-
-    <div class="group device-group">
-      <span id="midiStatus" class="pill" role="status">Not connected</span>
-      <label for="deviceSelect" class="sr">MIDI input</label>
-      <select id="deviceSelect" title="MIDI input device"></select>
-      <button id="retryBtn" type="button">Retry</button>
-      <button id="helpBtn" type="button" title="Piano not showing up?">Help</button>
-      <button id="guideBtn" type="button" title="How to use the app">Guide</button>
-      <button id="settingsBtn" type="button" title="Settings, using it as an app, who made it">Settings</button>
-    </div>
-  </header>
-
-  <section class="controls" aria-label="Practice controls">
-    <div class="group">
-      <span class="label">Mode</span>
-      <div class="seg mode-seg" role="group" aria-label="Practice mode">
-        <button type="button" data-mode="wait" title="The music waits for you at every note (W)">Wait</button>
-        <button type="button" data-mode="play" title="The music runs in time and scores your timing (P)">Play-along</button>
-      </div>
-    </div>
-
-    <div class="group">
-      <span class="label">Hands</span>
-      <div class="seg" role="group" aria-label="Hands">
-        <button type="button" data-hands="R" class="hand-r">Right</button>
-        <button type="button" data-hands="L" class="hand-l">Left</button>
-        <button type="button" data-hands="RL" class="hand-b">Both</button>
-      </div>
-    </div>
-
-    <div class="group">
-      <span class="label">Bars</span>
-      <input id="fromBar" type="number" min="1" value="1" aria-label="From bar">
-      <span class="muted">to</span>
-      <input id="toBar" type="number" min="1" value="1" aria-label="To bar">
-      <button id="allBarsBtn" type="button" title="Whole piece">All</button>
-      <label class="check"><input id="loopChk" type="checkbox" checked> Loop</label>
-    </div>
-
-    <div class="group tempo-group">
-      <span class="label">Tempo</span>
-      <input id="tempo" type="range" min="30" max="100" step="5" value="60" aria-label="Tempo percent">
-      <span id="tempoLabel" class="value">60%</span>
-    </div>
-
-    <div class="group">
-      <button id="playBtn" type="button" class="primary" title="Start or pause (Space)" hidden>▶ Start</button>
-      <button id="backBtn" type="button" title="Previous note (←)">◀ Back</button>
-      <button id="restartBtn" type="button" title="Restart range (R)">Restart</button>
-      <button id="skipBtn" type="button" title="Skip this note (→)">Skip ▶</button>
-      <label class="check" title="Click on every beat in play-along (M)"><input id="metroChk" type="checkbox"> Metronome</label>
-    </div>
-
-    <div class="group listen-group">
-      <button id="listenBtn" type="button" title="Hear it (H, or Space in wait mode). It plays on the Sound output, e.g. your piano, then you carry on where you were.">♪ Listen</button>
-      <label for="listenWhat" class="sr">What to listen to</label>
-      <select id="listenWhat" title="What Listen plays">
-        <option value="phrase">this phrase (2 bars)</option>
-        <option value="range">the loop range</option>
-        <option value="piece">the whole piece</option>
-      </select>
-      <label class="check" title="Listen to the hand you practise only, instead of both hands"><input id="listenMineChk" type="checkbox"> my hand only</label>
-      <label class="check" title="Before every pass of the loop, the app plays it first, then it is your turn"><input id="echoChk" type="checkbox"> Hear before each pass</label>
-    </div>
-
-    <div class="group sound-group">
-      <span class="label">Sound</span>
-      <label for="outputSelect" class="sr">Sound output</label>
-      <select id="outputSelect" title="Where the app plays notes: the computer speakers, or your piano over MIDI (it then plays with its own sound)"></select>
-      <button id="testSoundBtn" type="button" class="small" title="Play a short chord on the selected output">Test</button>
-      <input id="volume" type="range" min="0" max="100" step="5" value="80" aria-label="Playback volume" title="Playback volume">
-      <label class="check" id="accompLabel" title="While you practise one hand, the app plays the other one"><input id="accompChk" type="checkbox"> Other hand plays</label>
-      <label for="pedalSelect" class="sr">Sustain pedal</label>
-      <select id="pedalSelect" title="Sustain pedal for this piece: what the app plays (Listen, Other hand plays) and the pedal marks on the sheet">
-        <option value="file">Pedal as written</option>
-        <option value="auto">Suggested pedal</option>
-        <option value="off">No pedal</option>
-      </select>
-    </div>
-
-    <div class="group export-group">
-      <button id="recBtn" type="button" class="rec" title="Record what you play, pedal included. In play-along the take starts with the count-in so the bars line up in a DAW.">● Rec</button>
-      <button id="playTakeBtn" type="button" title="Play your take back on the Sound output (e.g. the piano)" disabled>▶ Take</button>
-      <button id="saveTakeBtn" type="button" title="Save your take as a MIDI file" disabled>⤓ Take .mid</button>
-      <button id="exportBarsBtn" type="button" title="Save the selected bars, both hands, as a MIDI file">⤓ Bars .mid</button>
-    </div>
-
-    <div class="group">
-      <span class="label">Look ahead</span>
-      <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">
-      <label class="check" title="Show only the keys this piece uses, so they are bigger"><input id="fitChk" type="checkbox"> Zoom keys</label>
-      <label class="check" id="strictLabel" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
-      <label class="check"><input id="namesChk" type="checkbox" checked> Names</label>
-      <label class="check" title="Show the notes as sheet music, with the current bar highlighted"><input id="sheetChk" type="checkbox" checked> Sheet</label>
-    </div>
-  </section>
-
-  <section class="status" aria-live="polite">
-    <div class="bar-readout"><span class="muted">Bar</span> <span id="barNow">–</span><span class="muted"> / <span id="barTotal">–</span></span></div>
-    <div id="nextNotes" class="next-notes">Loading…</div>
-    <div id="progress" class="progress muted"></div>
-  </section>
-
-  <section class="bars-panel" aria-label="Bars">
-    <div id="barStrip" class="bar-strip" role="img" aria-label="Practice stats per bar" title="Click a bar to loop it, drag across bars to loop several"></div>
-    <div class="bars-meta">
-      <span id="suggest" class="suggest"></span>
-      <span class="legend" aria-label="Colour scale">
-        <span class="muted">mistakes</span>
-        <span class="cell nodata" title="not practised yet"></span>
-        <span class="cell s0" title="under 5%"></span><span class="cell s1" title="5–15%"></span><span class="cell s2" title="15–30%"></span><span class="cell s3" title="30–50%"></span><span class="cell s4" title="50% or more"></span>
-        <span class="muted">few → many</span>
-      </span>
-      <button id="resetStats" type="button" class="small" title="Forget the practice stats of this piece">Reset stats</button>
-    </div>
-  </section>
-
-  <section id="sheetPanel" class="sheet" aria-label="Sheet music">
-    <canvas id="sheet"></canvas>
-  </section>
-
-  <main class="stage" id="stage">
-    <canvas id="waterfall"></canvas>
-    <div id="dropHint" class="drop-hint" hidden>Drop a .mid file to open it</div>
-    <div id="message" class="message" hidden></div>
-    <div id="toast" class="toast" role="status" hidden></div>
-  </main>
-
-  <footer class="keys">
-    <canvas id="keyboard" title="Click keys to test without a piano"></canvas>
-  </footer>
-
-  <dialog id="helpDialog">
-    <form method="dialog" class="dialog-body">
-      <h2>Piano not showing up?</h2>
-      <p id="helpStatus" class="help-status"></p>
-      <ol class="help-list">
-        <li><b>Use Chrome or Edge.</b> Open the online app (https) or, when you run it yourself, <code>http://localhost:8765</code>, not the file directly. Web MIDI only works on https or localhost.</li>
-        <li><b>Allow MIDI.</b> Chrome asks “wants to control and reprogram your MIDI devices”. If you blocked it: click the icon left of the address bar → Site settings → <i>MIDI device control</i> → Allow, then reload.</li>
-        <li><b>USB cable</b> is the most reliable. Plug the piano's <i>USB to Host</i> port (square USB-B or USB-C) into the computer, switch the piano on, then click <b>Retry</b>. Most pianos need no driver; some Roland, Yamaha and Kawai models want the maker's USB-MIDI driver. In Windows Device Manager the piano should appear under <i>Sound, video and game controllers</i> or <i>Software components</i>.</li>
-        <li><b>Another app may have the port.</b> On Windows, a MIDI port can often be used by only one program. Close Studio Pro, other DAWs, piano apps (Piano Companion, Smart Pianist…) and other browser tabs using MIDI, then click <b>Retry</b>.</li>
-        <li><b>Bluetooth MIDI</b> often does not show up in Chrome on Windows. Use the cable if you can. Otherwise install the maker's Bluetooth MIDI driver, or a bridge app that exposes Bluetooth MIDI as a normal port.</li>
-        <li><b>Nothing at all appears?</b> Many USB cables only charge. Use one that carries data (a printer cable is one), in the piano's <i>USB to Host</i> port, not its flat <i>USB memory</i> port. Switch the piano off and on with the cable plugged in.</li>
-        <li><b>Every note counts twice or the stats look odd?</b> A <i>Dual / Layer</i> voice on the piano sends each key twice, on two MIDI channels (channels 1 and 2 on a Dynatone). Piano Practice counts each key once, but you can turn Dual / Layer off on the piano. A <i>Split</i> voice sends the lower keys on another channel: that is fine here.</li>
-        <li><b>Keep Local Control on.</b> You want to hear your piano. Local Control off is only for playing a DAW's sounds from the keys.</li>
-        <li><b>You don't need ASIO4ALL or audio drivers</b> for Piano Practice: it only uses MIDI. To hear the app on the piano, choose the piano in <i>Sound</i>; don't route the computer's audio to the piano's USB audio (that can crackle).</li>
-        <li><b>Still nothing?</b> Unplug and replug the cable, restart Chrome completely (all windows), then reload. More answers in the <a href="#" id="helpFaqLink">FAQ</a>.</li>
-      </ol>
-      <h3>Detected inputs</h3>
-      <pre id="deviceList" class="mono">–</pre>
-      <h3>Last messages from the piano</h3>
-      <p class="muted">Press a key: lines should appear here. If they do, the connection works.</p>
-      <pre id="monitorLog" class="mono">–</pre>
-      <div class="dialog-actions"><button type="button" id="helpRetry">Retry connection</button><button value="close">Close</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="partsDialog">
-    <form method="dialog" class="dialog-body">
-      <h2>Hands for this piece</h2>
-      <p class="muted">Pick which part of the MIDI file is played by which hand. This is saved per piece.</p>
-      <table class="parts">
-        <thead><tr><th>Part</th><th>Notes</th><th>Range</th><th>Hand</th></tr></thead>
-        <tbody id="partsBody"></tbody>
-      </table>
-      <p id="splitRow" class="split-row"><label>Split point: notes from <select id="splitSelect"></select> upward are right hand</label></p>
-      <p id="importedRow" hidden><button type="button" id="forgetBtn">Remove this imported piece from the list</button></p>
-      <div class="dialog-actions"><button value="cancel">Cancel</button><button type="button" id="partsApply" class="primary">Apply</button></div>
-    </form>
-  </dialog>
-
+  <!-- The screens and panels are built by the modules in js/ui/ (js/ui/shell.js puts them here). -->
+  <div id="app"></div>
+  <div id="panels"></div>
   <script>
     if (location.protocol === 'file:') {
-      const m = document.getElementById('message');
-      m.hidden = false;
+      const m = document.createElement('div');
+      m.className = 'message';
       m.textContent = 'This page cannot run as a file. Start the server with "npm start" and open http://localhost:8765 in Chrome.';
+      document.body.append(m);
     }
   </script>
-  <dialog id="guideDialog" class="guide-dialog" aria-label="Guide">
-    <div class="guide-head">
-      <div class="seg" role="tablist" aria-label="Documentation">
-        <button type="button" role="tab" data-doc="guide">Guide</button>
-        <button type="button" role="tab" data-doc="news">What's new</button>
-      </div>
-      <form method="dialog"><button value="close">Close</button></form>
-    </div>
-    <article id="guideBody" class="doc"></article>
-  </dialog>
-
-  <dialog id="settingsDialog" class="guide-dialog settings-dialog" aria-label="Settings">
-    <div class="guide-head">
-      <h2>Settings</h2>
-      <form method="dialog"><button value="close">Close</button></form>
-    </div>
-    <div class="doc settings-body">
-      <section class="set-card">
-        <h3>Playback</h3>
-        <label class="check"><input id="bgPlayChk" type="checkbox"> Keep playing when Piano Practice is in the background</label>
-        <p class="muted">Listen, <i>Other hand plays</i>, the metronome, play-along and your takes carry on, on the piano or the speakers, while you look at another window (a PDF, a video lesson). When this is off they pause as soon as you switch away, so nothing plays on its own.</p>
-      </section>
-
-      <section class="set-card">
-        <h3>Use as an app <span class="muted">(optional)</span></h3>
-        <p class="muted">Piano Practice works in a normal browser tab. If you prefer, it can have its own window and icon.</p>
-        <p><button id="installBtn" type="button" class="primary" hidden>Install Piano Practice</button> <span id="installNote" class="muted"></span></p>
-        <p class="muted">On Windows you can also put it in the Start menu and have it start with Windows.</p>
-        <p><a id="appHowTo" class="btn small" href="https://github.com/izored/piano-practice/blob/main/docs/GUIDE.md#use-it-as-an-app-optional" target="_blank" rel="noopener noreferrer">How to set it up (on GitHub)</a></p>
-      </section>
-
-      <section class="set-card about-card">
-        <span class="eyebrow">Made by</span>
-        <div class="about-name" id="aboutName">Reda Izo</div>
-        <div class="about-role" id="aboutRole">Creative Director · Piano Practice</div>
-        <p class="about-bio" id="aboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
-        <div class="btn-row" id="aboutLinks"></div>
-        <div class="about-support">
-          <p class="muted">Piano Practice is free and open source. If it's useful to you, a star on GitHub helps other people find it.</p>
-          <div class="btn-row" id="aboutActions"></div>
-        </div>
-        <p class="about-version muted" id="aboutVersion"></p>
-        <p class="about-disclaimer muted">Provided as is, without any warranty: you use Piano Practice at your own risk.</p>
-      </section>
-
-      <section class="set-card">
-        <h3>Credits</h3>
-        <ul>
-          <li>Sheet music drawn with <a href="https://github.com/0xfe/vexflow" target="_blank" rel="noopener noreferrer">VexFlow</a> (MIT licence) and the <a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener noreferrer">Bravura</a> music font by Steinberg (SIL Open Font Licence).</li>
-          <li>Demo pieces: <i>Ode to Joy</i> by Ludwig van Beethoven and a five-finger warm-up, public-domain melodies in simple arrangements made for this app.</li>
-          <li>Talks to your piano through the browser's <a href="https://www.w3.org/TR/webmidi/" target="_blank" rel="noopener noreferrer">Web MIDI</a> standard. No account, no tracking: everything stays in your browser.</li>
-        </ul>
-      </section>
-    </div>
-  </dialog>
-
   <script src="vendor/vexflow/vexflow-bravura.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>

@@ -64,8 +64,9 @@ node tools/make-demos.mjs                  # rebuild the demo pieces
 
 ```
 server.js            static server + /api/pieces (localhost only)
-index.html, css/     page and styles
-js/app.js            UI wiring
+index.html           page shell           css/tokens.css     design tokens (light, dark)
+css/components.css   pp- components       css/screens/       one stylesheet per screen or panel
+js/app.js            state and engines    js/ui/             screens and panels (shell.js shows them)
 js/midifile.js       MIDI reader          js/midi-writer.js  MIDI writer
 js/piece.js          notes, hands, bars, tempo map
 js/wait-mode.js      wait mode            js/play-along.js   play-along and Listen engine
@@ -78,7 +79,7 @@ js/key-filter.js     one note per key     brand/about.json   the Made by card
 tools/windows/       optional Windows shortcuts and icons (npm run shortcuts)
 docs/                user guide           pieces/            demo pieces
 my-pieces/           your pieces (not in git)
-vendor/vexflow/      VexFlow 4.2.5 (MIT)
+vendor/vexflow/      VexFlow 4.2.5 (MIT)  vendor/inter/      Inter 4.1 (OFL)
 ```
 
 ## Licence
@@ -94,4 +95,5 @@ share its source code too, under the same licence, for free.
 
 Third-party: [VexFlow](https://github.com/0xfe/vexflow) 4.2.5, MIT licence (`vendor/vexflow/LICENSE`), with the
 embedded Bravura music font, © Steinberg Media Technologies GmbH, SIL Open Font License 1.1 (`vendor/vexflow/BRAVURA-OFL.txt`).
+[Inter](https://rsms.me/inter/) 4.1 by Rasmus Andersson and the Inter Project Authors, SIL Open Font License 1.1 (`vendor/inter/OFL.txt`).
 The demo pieces are public-domain melodies in simple arrangements made for this project.

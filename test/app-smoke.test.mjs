@@ -86,6 +86,7 @@ globalThis.document = {
   createElement: () => el(),
   createElementNS: () => el(),
   body: el('body'),
+  documentElement: el('html'),
   title: '',
 };
 globalThis.Option = function Option(text, value) {
@@ -255,6 +256,17 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.equal(byId('aboutName').textContent, 'Reda Izo');
   assert.ok(byId('aboutLinks').children.some((a) => a.href === 'https://dev.izo.red/'));
   assert.ok(byId('aboutActions').children.some((a) => /^mailto:dev@izo\.red/.test(a.href)));
+
+  // Settings > Look: Like this computer by default (light here), Dark is saved and set on <html>
+  assert.equal(byId('lookSelect').value, 'auto');
+  assert.equal(document.documentElement.dataset.theme, 'light');
+  byId('lookSelect').value = 'dark';
+  byId('lookSelect').dispatch('change');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(JSON.parse(storage.get('pp.settings')).look, 'dark');
+  byId('lookSelect').value = 'light';
+  byId('lookSelect').dispatch('change');
+  assert.equal(document.documentElement.dataset.theme, 'light');
 
   const hide = () => {
     document.visibilityState = 'hidden';

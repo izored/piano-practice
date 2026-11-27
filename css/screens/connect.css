@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Styles of js/ui/connect.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+.connect-screen { max-width: 640px; margin: 0 auto; padding: 64px 24px; }
+.connect-actions { display: flex; flex-wrap: wrap; gap: 12px; }

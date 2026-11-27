@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copy of the design system's components/bundle.css. Replace it with a new copy rather than editing it here. */
+/* Piano Practice components. Plain CSS on the tokens; class prefix pp-. Works in the vanilla-JS app as is. */
+
+.pp-root { font-family: var(--font-sans); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+.pp-root :focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
+
+/* Buttons */
+.pp-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--touch); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--ink); font: 600 16px/24px var(--font-sans); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.pp-btn--primary { background: var(--ink); color: var(--on-ink); }
+.pp-btn--outline { background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.pp-btn--lg { min-height: var(--control-lg); padding: 0 var(--space-7); font-size: 17px; }
+.pp-btn[disabled], .pp-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.pp-btn svg { width: 20px; height: 20px; flex: none; }
+
+.pp-icon-btn { width: var(--touch); height: var(--touch); display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
+.pp-icon-btn--ghost { background: transparent; width: 48px; height: 48px; }
+.pp-icon-btn svg { width: 22px; height: 22px; }
+
+.pp-play { width: var(--play); height: var(--play); display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; border-radius: 50%; background: var(--ink); color: var(--on-ink); cursor: pointer; }
+.pp-play svg { width: 26px; height: 26px; }
+
+/* Segmented control: one choice of two or three. --ink marks the selection with ink (Hands). */
+.pp-seg { display: inline-flex; padding: var(--space-1); border-radius: var(--radius-pill); background: var(--mist); }
+.pp-seg__opt { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); font: 500 16px/1 var(--font-sans); cursor: pointer; white-space: nowrap; }
+.pp-seg__opt[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-thumb); }
+.pp-seg--ink .pp-seg__opt { min-height: var(--touch); color: var(--ink); font-weight: 600; }
+.pp-seg--ink .pp-seg__opt[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.pp-seg--block { display: flex; }
+.pp-seg--block .pp-seg__opt { flex: 1; justify-content: center; }
+
+/* Hand marks */
+.pp-hand { width: 10px; height: 10px; flex: none; border-radius: 50%; display: inline-block; }
+.pp-hand--right { background: var(--hand-right); }
+.pp-hand--left { background: var(--hand-left); }
+.pp-badge { width: 32px; height: 32px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/1 var(--font-sans); }
+.pp-badge--right { background: var(--hand-right); color: #1d1d1f; }
+.pp-badge--left { background: var(--hand-left); color: #1d1d1f; }
+
+/* Switch: a real button with role="switch" and aria-checked */
+.pp-switch { width: 51px; height: 31px; flex: none; padding: 2px; border: 0; border-radius: var(--radius-pill); background: var(--line-strong); display: inline-flex; justify-content: flex-start; cursor: pointer; }
+.pp-switch::after { content: ""; width: 27px; height: 27px; border-radius: 50%; background: #ffffff; box-shadow: var(--shadow-thumb); }
+.pp-switch[aria-checked="true"] { background: var(--sky); justify-content: flex-end; }
+
+/* Stepper: speed, bars ahead */
+.pp-stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pp-stepper .pp-icon-btn { background: var(--mist); }
+.pp-stepper__value { min-width: 64px; text-align: center; line-height: 1.15; }
+.pp-stepper__num { display: block; font: 700 18px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.pp-stepper__unit { display: block; font: 500 13px/16px var(--font-sans); color: var(--graphite); }
+
+/* Status chip: the piano connection */
+.pp-chip { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: 500 15px/1 var(--font-sans); white-space: nowrap; }
+.pp-chip__dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--sky); }
+.pp-chip--off .pp-chip__dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--graphite); }
+.pp-chip--looking .pp-chip__dot { animation: pp-pulse 1.2s ease-in-out infinite; }
+@keyframes pp-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .pp-chip--looking .pp-chip__dot { animation: none; } }
+
+/* Tag */
+.pp-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--sky); color: #1d1d1f; font: 700 12px/1 var(--font-sans); white-space: nowrap; vertical-align: middle; }
+.pp-tag--quiet { background: var(--mist); color: var(--ink-2); }
+
+/* Surfaces */
+.pp-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: var(--space-6) var(--space-7); }
+.pp-panel { box-sizing: border-box; width: min(var(--panel-width), 100%); background: var(--paper); border-radius: var(--radius-xl); box-shadow: var(--shadow-panel); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
+.pp-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.pp-panel__title { margin: 0; font: 700 22px/28px var(--font-sans); letter-spacing: -0.01em; }
+.pp-panel__note { margin: 0; font: 400 15px/22px var(--font-sans); color: var(--graphite); }
+.pp-group { background: var(--surface); border-radius: var(--radius-lg); }
+.pp-group__title { margin: 0 0 var(--space-2) var(--space-1); font: 600 15px/20px var(--font-sans); color: var(--graphite); }
+.pp-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 52px; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); font: 400 17px/24px var(--font-sans); }
+.pp-row:last-child { border-bottom: 0; }
+.pp-row__sub { display: block; font: 400 14px/20px var(--font-sans); color: var(--graphite); }
+
+/* Option card: one choice with an explanation (pedal, listen) */
+.pp-option { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; box-sizing: border-box; padding: 14px 16px; border: 0; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.pp-option::before { content: ""; width: 20px; height: 20px; flex: none; margin-top: 2px; box-sizing: border-box; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line-strong); }
+.pp-option[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.pp-option[aria-checked="true"]::before { box-shadow: inset 0 0 0 6px var(--ink); }
+.pp-option__title { display: block; font: 600 17px/24px var(--font-sans); }
+.pp-option__sub { display: block; font: 400 15px/22px var(--font-sans); color: var(--graphite); }
+
+/* Practice dock: the five things a learner always sees */
+.pp-dock { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: var(--space-2); background: var(--paper); border: 1px solid var(--line); border-radius: 40px; box-shadow: var(--shadow-dock); }
+.pp-dock__sep { width: 1px; height: 28px; margin: 0 6px; background: var(--line); }
+
+/* Bars: the strip on Practice and the tiles in Choose bars */
+.pp-bars { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: var(--space-1); }
+.pp-bars__bar { height: 8px; border-radius: 4px; background: var(--line); }
+.pp-bars__bar[data-state="done"] { background: var(--ink); }
+.pp-bars__bar[data-state="loop"] { background: var(--sky); }
+.pp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.pp-tile { min-height: 56px; border: 0; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 600 17px/1 var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pp-tile[data-heat="1"] { background: var(--heat-1); box-shadow: none; }
+.pp-tile[data-heat="2"] { background: var(--heat-2); box-shadow: none; }
+.pp-tile[data-heat="3"] { background: var(--heat-3); color: var(--on-ink); box-shadow: none; }
+.pp-tile[data-heat="4"] { background: var(--heat-4); color: var(--on-ink); box-shadow: none; }
+.pp-tile[aria-pressed="true"] { background: var(--sky); color: #1d1d1f; box-shadow: none; }
+.pp-tile[aria-current="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* Keyboard keys drawn in HTML (canvas drawing uses the same tokens) */
+.pp-keys { position: relative; height: var(--key-height); background: var(--paper); border-top: 2px solid var(--ink); overflow: hidden; }
+.pp-key { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-right: 1px solid var(--line-strong); border-radius: 0 0 var(--radius-sm) var(--radius-sm); background: var(--key-white); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; font: 700 18px/1 var(--font-sans); color: #1d1d1f; }
+.pp-key--black { bottom: 38%; border: 0; background: var(--key-black); color: #ffffff; font-size: 12px; padding-bottom: 8px; }
+.pp-key[data-hand="right"] { background: var(--hand-right); color: #1d1d1f; }
+.pp-key[data-hand="left"] { background: var(--key-left); color: #1d1d1f; }
+.pp-key--black[data-hand="left"] { background: var(--key-left-black); color: #1d1d1f; }
+.pp-key[data-wrong] { background: var(--signal-wrong); color: #ffffff; }
+.pp-pedal-key { position: absolute; right: 8px; top: 10px; bottom: 10px; width: 48px; box-sizing: border-box; border-radius: var(--radius-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-strong); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; font: 700 12px/1 var(--font-sans); color: var(--ink); }
+.pp-pedal-key[data-wanted] { box-shadow: inset 0 0 0 2px var(--pedal-written); }
+.pp-pedal-key[data-wanted="suggested"] { box-shadow: inset 0 0 0 2px var(--pedal-suggested); }
+.pp-pedal-key[data-pressed] { background: var(--sky); color: #1d1d1f; }
+.pp-pedal-key[data-held] { background: var(--heat-2); }

@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Styles of js/ui/home.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+.home-screen { max-width: 1240px; width: 100%; margin: 0 auto; padding: 32px 24px; overflow: auto; }
+.home-pieces { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 12px; }
