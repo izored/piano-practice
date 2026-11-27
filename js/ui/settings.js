@@ -29,6 +29,15 @@ function markup() {
       </section>
 
       <section class="set-card">
+        <h3>Piano and practice</h3>
+        <p><label for="deviceSelect">Your piano </label><select id="deviceSelect"></select></p>
+        <p><label class="check"><input id="strictChk" type="checkbox"> A wrong key stops the chord</label></p>
+        <p><label class="check"><input id="namesChk" type="checkbox"> Note names on the keys</label></p>
+        <p><label class="check"><input id="fitChk" type="checkbox"> Bigger keys: only the ones this piece uses</label></p>
+        <p><label for="lookahead">Bars ahead in the falling notes </label><input id="lookahead" type="range" min="1" max="6" step="1"></p>
+      </section>
+
+      <section class="set-card">
         <h3>Playback</h3>
         <label class="check"><input id="bgPlayChk" type="checkbox"> Keep playing when Piano Practice is in the background</label>
         <p class="muted">Listen, <i>Other hand plays</i>, the metronome, play-along and your takes carry on, on the piano or the speakers, while you look at another window (a PDF, a video lesson). When this is off they pause as soon as you switch away, so nothing plays on its own.</p>
@@ -168,8 +177,37 @@ function mount(app) {
 
   $('bgPlayChk').addEventListener('change', (e) => app.setSetting('background', e.target.checked));
   $('lookSelect').addEventListener('change', (e) => app.setLook(e.target.value));
+  $('deviceSelect').addEventListener('change', (e) => {
+    if (e.target.value) app.midi.select(e.target.value);
+  });
+  $('strictChk').addEventListener('change', (e) => app.setSetting('strict', e.target.checked));
+  $('namesChk').addEventListener('change', (e) => app.setSetting('names', e.target.checked));
+  $('fitChk').addEventListener('change', (e) => app.setSetting('fit', e.target.checked));
+  $('lookahead').addEventListener('input', (e) => app.setSetting('lookahead', Number(e.target.value)));
 
-  return { open };
+  function sync() {
+    $('strictChk').checked = settings.strict;
+    $('namesChk').checked = settings.names;
+    $('fitChk').checked = settings.fit;
+    $('lookahead').value = settings.lookahead;
+  }
+
+  function renderDevices() {
+    const midi = app.midi;
+    const sel = $('deviceSelect');
+    if (app.midiOff) {
+      sel.replaceChildren(new Option('No piano (started without one)', ''));
+      sel.disabled = true;
+      return;
+    }
+    const inputs = midi.inputs.filter((i) => i.state === 'connected');
+    sel.replaceChildren(...(inputs.length ? inputs.map((i) => new Option(i.name, i.id)) : [new Option('No piano found', '')]));
+    if (inputs.length > 1) sel.append(new Option('All of them', app.MidiInput.ALL));
+    if (midi.selectedId) sel.value = midi.selectedId;
+    sel.disabled = !inputs.length;
+  }
+
+  return { open, sync, midiChanged: renderDevices };
 }
 
 export default { name: 'settings', kind: 'dialog', dialog: 'settingsDialog', markup, mount };

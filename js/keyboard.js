@@ -5,13 +5,46 @@ import { isBlack, noteName } from './piece.js';
 // Black key centre offset from the boundary between its white neighbours, in white-key widths.
 const BLACK_OFFSET = { 1: -0.09, 3: 0.09, 6: -0.11, 8: 0, 10: 0.11 };
 
+// Colours of the keys and the falling notes, from the design tokens (see setCanvasColors).
+// These defaults are the light theme; they are also what the Node tests draw with.
 export const COLORS = {
-  R: '#4ea8ff',
-  L: '#ffb547',
-  ok: '#3fd68f',
-  bad: '#ff5f5f',
-  held: '#9aa0aa',
+  R: '#47b5ff', // right hand (sky)
+  L: '#ffb020', // left hand (sun)
+  ok: '#0a6ebd', // a key played right (sky-deep)
+  bad: '#d70015', // a wrong key while it is held
+  held: '#d1d1d6', // a key you hold that is not in the music
+  heldBlack: '#636366',
+  soft: '#6e6e73', // quiet text: early / late, bar numbers
+  paper: '#ffffff',
+  surface: '#f5f5f7',
+  mist: '#f2f2f7',
+  line: '#e5e5ea',
+  lineStrong: '#d2d2d7',
+  ink: '#1d1d1f',
+  onInk: '#ffffff',
+  keyWhite: '#ffffff',
+  keyBlack: '#1d1d1f',
+  keyLeft: '#ffb020',
+  keyLeftBlack: '#ffb020',
+  pedalWritten: '#1d1d1f',
+  pedalSuggested: '#8e8e93',
+  label: '#1d1d1f', // letters on a coloured key or note: always dark, in both themes
 };
+const TOKENS = {
+  R: 'hand-right', L: 'hand-left', ok: 'sky-deep', bad: 'signal-wrong', held: 'heat-2', heldBlack: 'heat-3', soft: 'graphite',
+  paper: 'paper', surface: 'surface', mist: 'mist', line: 'line', lineStrong: 'line-strong', ink: 'ink', onInk: 'on-ink',
+  keyWhite: 'key-white', keyBlack: 'key-black', keyLeft: 'key-left', keyLeftBlack: 'key-left-black',
+  pedalWritten: 'pedal-written', pedalSuggested: 'pedal-suggested',
+};
+const FONT = 'Inter, system-ui, sans-serif';
+
+/** Read the colours again from the tokens, e.g. setCanvasColors(tokenColor) after the Look changes. */
+export function setCanvasColors(read) {
+  for (const [k, t] of Object.entries(TOKENS)) {
+    const v = String(read(t, COLORS[k]) || '').trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) COLORS[k] = v.toLowerCase();
+  }
+}
 
 export class KeyLayout {
   constructor(lo = 21, hi = 108) {
@@ -75,25 +108,27 @@ export class KeyLayout {
  */
 export function drawKeyboard(ctx, layout, w, h, state) {
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#0b0d11';
+  ctx.fillStyle = COLORS.lineStrong; // shows between the white keys
   ctx.fillRect(0, 0, w, h);
-  const top = 6; // felt strip
+  const top = 6; // the strip above the keys, with the "now" line
   const kh = h - top;
   const bh = kh * 0.62;
   const now = state.now || 0;
+  const hand = (t, black) => (t === 'L' ? (black ? COLORS.keyLeftBlack : COLORS.keyLeft) : COLORS.R);
 
   const fillFor = (p, black) => {
+    const base = black ? COLORS.keyBlack : COLORS.keyWhite;
     if (state.wrong.has(p)) return COLORS.bad;
     if (state.good.has(p)) return COLORS.ok;
     const t = state.targets.get(p);
-    if (t === 'R' || t === 'L') return COLORS[t];
+    if (t === 'R' || t === 'L') return hand(t, black);
     if (t === 'B') return null; // drawn split below
-    if (state.held.has(p)) return COLORS.held;
+    if (state.held.has(p)) return black ? COLORS.heldBlack : COLORS.held;
     const f = state.flashes.get(p);
-    if (f && now - f < 450) return mix(black ? '#1c1f26' : '#ebe8e2', COLORS.bad, 1 - (now - f) / 450);
+    if (f && now - f < 450) return mix(base, COLORS.bad, 1 - (now - f) / 450);
     const s = state.sounding && state.sounding.get(p);
-    if (s) return mix(black ? '#1c1f26' : '#ebe8e2', COLORS[s] || COLORS.R, 0.6);
-    return black ? '#1c1f26' : '#ebe8e2';
+    if (s) return mix(base, hand(s, black), 0.6);
+    return base;
   };
 
   // white keys
@@ -107,12 +142,12 @@ export function drawKeyboard(ctx, layout, w, h, state) {
     roundRect(ctx, x, top, kw, kh - (pressed ? 0 : 3), 0, Math.min(6, kw * 0.18));
     ctx.fill();
     if (!fill) {
-      ctx.fillStyle = COLORS.L;
+      ctx.fillStyle = COLORS.keyLeft;
       roundRect(ctx, x, top + kh / 2, kw, kh / 2 - 3, 0, Math.min(6, kw * 0.18));
       ctx.fill();
     }
     if (!pressed) {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
       ctx.fillRect(x, top + kh - 3, kw, 3);
     }
   }
@@ -125,17 +160,19 @@ export function drawKeyboard(ctx, layout, w, h, state) {
     roundRect(ctx, k.x, top, k.w, bh - (pressed ? 0 : 2), 0, Math.min(4, k.w * 0.2));
     ctx.fill();
     if (!fill) {
-      ctx.fillStyle = COLORS.L;
+      ctx.fillStyle = COLORS.keyLeftBlack;
       ctx.fillRect(k.x, top + bh / 2, k.w, bh / 2 - 2);
     }
-    if (fill === '#1c1f26') {
+    if (fill === COLORS.keyBlack) {
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(k.x + k.w * 0.15, top, k.w * 0.7, bh * 0.85);
     }
   }
-  // felt strip
-  ctx.fillStyle = '#3a1f26';
+  // above the keys: the page, with the "now" line where the falling notes land
+  ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, w, top);
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(0, top - 2, w, 2);
 
   if (state.pedalLane && state.pedalLane.w > 0) drawPedalKey(ctx, state.pedalLane, top, h);
 
@@ -147,21 +184,22 @@ export function drawKeyboard(ctx, layout, w, h, state) {
     const isTarget = state.targets.has(p) || state.good.has(p) || state.wrong.has(p);
     const name = noteName(p, state.preferFlats);
     if (isTarget) {
-      ctx.font = `700 ${fs}px system-ui, sans-serif`;
-      ctx.fillStyle = k.black ? '#0b0d11' : '#0b0d11';
+      ctx.font = `700 ${fs}px ${FONT}`;
+      // dark letters on the bright hand colours; light ones on a key played right or wrong
+      ctx.fillStyle = state.good.has(p) || state.wrong.has(p) ? COLORS.onInk : COLORS.label;
       const y = k.black ? top + bh - 8 : top + kh - 10;
       if (k.black) {
         // label above the black key area on the white keys would collide; draw inside, small
-        ctx.font = `700 ${Math.max(8, fs * 0.8)}px system-ui, sans-serif`;
+        ctx.font = `700 ${Math.max(8, fs * 0.8)}px ${FONT}`;
       }
       ctx.fillText(name.replace(/-?\d+$/, ''), k.x + k.w / 2, y - (k.black ? 0 : fs + 2));
       if (!k.black) {
-        ctx.font = `600 ${fs * 0.8}px system-ui, sans-serif`;
+        ctx.font = `600 ${fs * 0.8}px ${FONT}`;
         ctx.fillText(name.match(/-?\d+$/)[0], k.x + k.w / 2, y);
       }
     } else if (p % 12 === 0 && !k.black) {
-      ctx.font = `${p === 60 ? 700 : 500} ${fs * 0.8}px system-ui, sans-serif`;
-      ctx.fillStyle = p === 60 ? '#5a606b' : '#8b909a';
+      ctx.font = `${p === 60 ? 700 : 500} ${fs * 0.8}px ${FONT}`;
+      ctx.fillStyle = p === 60 ? COLORS.label : COLORS.soft;
       ctx.fillText(name, k.x + k.w / 2, top + kh - 10);
     }
   }
@@ -173,17 +211,20 @@ function drawPedalKey(ctx, lane, top, h) {
   const w = lane.w - 10;
   const y = top + 8;
   const ph = h - y - 10;
-  ctx.fillStyle = lane.foot ? '#e7e9ee' : lane.app ? '#8a8f98' : '#1c1f26';
-  roundRect(ctx, x, y, w, ph, 6);
+  ctx.fillStyle = COLORS.paper;
+  ctx.fillRect(lane.x, top, lane.w, h - top);
+  ctx.fillStyle = lane.foot ? COLORS.R : lane.app ? COLORS.held : COLORS.paper;
+  roundRect(ctx, x, y, w, ph, 12);
   ctx.fill();
+  // the outline says the music wants the pedal down now: ink as written, grey when suggested
   ctx.lineWidth = lane.target ? 2 : 1;
-  ctx.strokeStyle = lane.target ? '#c9ced8' : '#2f3542';
+  ctx.strokeStyle = lane.target ? (lane.suggested ? COLORS.pedalSuggested : COLORS.pedalWritten) : COLORS.lineStrong;
   ctx.stroke();
   ctx.save();
   ctx.translate(x + w / 2, y + ph / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = lane.foot || lane.app ? '#0b0d11' : '#8b909a';
-  ctx.font = '700 12px system-ui, sans-serif';
+  ctx.fillStyle = lane.foot ? COLORS.label : COLORS.ink;
+  ctx.font = `700 12px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Pedal', 0, 0);

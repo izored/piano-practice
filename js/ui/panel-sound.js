@@ -19,6 +19,7 @@ function markup() {
         <option value="auto">Suggested pedal</option>
         <option value="off">No pedal</option>
       </select>
+      <label class="check" title="A click on every beat while you play in time (M)"><input id="metroChk" type="checkbox"> Click on every beat</label>
     </div>`,
   };
 }
@@ -29,12 +30,14 @@ function mount(app) {
   $('volume').addEventListener('input', (e) => app.setSetting('volume', Number(e.target.value)));
   $('accompChk').addEventListener('change', (e) => app.setAccomp(e.target.checked));
   $('pedalSelect').addEventListener('change', (e) => app.setPedalMode(e.target.value));
+  $('metroChk').addEventListener('change', (e) => app.setSetting('metronome', e.target.checked));
 
   return {
     sync() {
       const s = app.settings;
       $('accompChk').checked = s.accomp;
       $('volume').value = s.volume;
+      $('metroChk').checked = s.metronome;
       $('accompLabel').hidden = s.hands === 'RL';
       if (!app.piece) return;
       const sel = $('pedalSelect');

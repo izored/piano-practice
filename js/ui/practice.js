@@ -1,229 +1,235 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Practice screen: the top bar, the practice controls (mode, hands, speed, play), what to play now,
-// the bar strip, the sheet, the falling notes and the keyboard, plus the keyboard shortcuts.
-// The panels put their controls in the slots left here (<div class="slot" id="slot-…">).
+// Practice screen (Music Stand): the top bar (Home, the mode, the piano status, Sound, Record, Settings),
+// the piece title with Listen first and the view switch, the sheet music or the falling notes, what to play
+// now, the bar strip, the dock (Hands, start again, play, skip, speed, bars) and the keyboard, plus the
+// keyboard shortcuts. The panels put their buttons in the slots left here (<div class="slot" id="slot-…">).
 import { noteName, barIndexAt, RIGHT, LEFT } from '../piece.js';
 import { barSummary, barScore, scoreStep } from '../stats.js';
+import { setCanvasColors } from '../keyboard.js';
+import { setSheetColors } from '../notation-view.js';
 import { STATUS_TEXT } from './connect.js';
+import { icon } from './icons.js';
+import { tokenColor, onThemeChange } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const SOURCE = { mine: 'From your my-pieces folder', folder: 'Demo piece', imported: 'Opened in this browser', session: 'Opened for this session' };
+const PEDAL = { file: 'Pedal: as written', auto: 'Pedal: suggested', off: 'Pedal: none' };
 
-function markup() {
+function markup(app) {
   return `
-  <header class="topbar">
-    <div class="brand">Piano Practice <button id="versionBtn" type="button" class="version" title="What's new">v</button></div>
-
-    <div class="group piece-group">
-      <label for="pieceSelect" class="sr">Piece</label>
-      <select id="pieceSelect" title="Your pieces (my-pieces/ folder), demo pieces, and files you opened"></select>
-      <div class="slot" id="slot-add"></div>
-      <div class="slot" id="slot-hands"></div>
-      <button id="pdfBtn" type="button" title="Open the original sheet music (PDF) at the page of the current bar" hidden>PDF</button>
+  <header class="pr-top">
+    <button id="homeBtn" type="button" class="pr-home" title="Your pieces">${icon('back-to')}Home</button>
+    <div class="pp-seg pr-mode" role="group" aria-label="Practice mode">
+      <button type="button" class="pp-seg__opt" data-mode="wait" title="The music waits for you at every note (W)">Learn</button>
+      <button type="button" class="pp-seg__opt" data-mode="play" title="The music keeps going and listens to your timing (P)">Play in time</button>
     </div>
-
-    <div class="group device-group">
-      <span id="midiStatus" class="pill" role="status">Not connected</span>
-      <label for="deviceSelect" class="sr">MIDI input</label>
-      <select id="deviceSelect" title="MIDI input device"></select>
-      <button id="retryBtn" type="button">Retry</button>
-      <button id="helpBtn" type="button" title="Piano not showing up?">Help</button>
-      <button id="guideBtn" type="button" title="How to use the app">Guide</button>
-      <button id="settingsBtn" type="button" title="Settings, using it as an app, who made it">Settings</button>
+    <div class="pr-top__end">
+      <button id="helpBtn" type="button" class="pp-chip pr-chip pp-chip--looking" title="Piano not showing up? Click for help."><span class="pp-chip__dot"></span><span id="midiStatus" role="status">Looking for your piano</span></button>
+      <button id="retryBtn" type="button" class="pp-btn pp-btn--outline" hidden>Look again</button>
+      <div class="slot" id="slot-sound"></div>
+      <div class="slot" id="slot-record"></div>
+      <button id="guideBtn" type="button" class="pp-icon-btn" aria-label="How to use Piano Practice" title="Guide">${icon('help')}</button>
+      <button id="versionBtn" type="button" class="pr-version" title="What's new">v${esc(app.VERSION)}</button>
+      <button id="settingsBtn" type="button" class="pp-icon-btn" aria-label="Settings" title="Settings">${icon('settings')}</button>
     </div>
   </header>
 
-  <section class="controls" aria-label="Practice controls">
-    <div class="group">
-      <span class="label">Mode</span>
-      <div class="seg mode-seg" role="group" aria-label="Practice mode">
-        <button type="button" data-mode="wait" title="The music waits for you at every note (W)">Wait</button>
-        <button type="button" data-mode="play" title="The music runs in time and scores your timing (P)">Play-along</button>
+  <div id="practiceMain" class="pr-main pr-main--fill">
+    <div class="pr-head">
+      <div class="pr-title">
+        <p class="pr-eyebrow" aria-live="off">Bar <span id="barNow">–</span> of <span id="barTotal">–</span></p>
+        <h1 id="pieceTitle" class="pr-name">Piano Practice</h1>
+        <p id="pieceSource" class="pr-sub"></p>
+      </div>
+      <div class="pr-head__end">
+        <div class="slot" id="slot-add"></div>
+        <div class="slot" id="slot-hands"></div>
+        <button id="pdfBtn" type="button" class="pp-btn pp-btn--outline" title="Open the original sheet music (PDF) at the page of this bar" hidden>${icon('open')}PDF</button>
+        <div class="pp-seg" role="group" aria-label="What to show">
+          <button id="viewSheet" type="button" class="pp-seg__opt" aria-pressed="true">Sheet music</button>
+          <button id="viewNotes" type="button" class="pp-seg__opt" aria-pressed="false">Falling notes</button>
+        </div>
+        <div class="slot" id="slot-listen"></div>
       </div>
     </div>
 
-    <div class="group">
-      <span class="label">Hands</span>
-      <div class="seg" role="group" aria-label="Hands">
-        <button type="button" data-hands="R" class="hand-r">Right</button>
-        <button type="button" data-hands="L" class="hand-l">Left</button>
-        <button type="button" data-hands="RL" class="hand-b">Both</button>
+    <section id="sheetPanel" class="pr-sheet" aria-label="Sheet music">
+      <canvas id="sheet"></canvas>
+    </section>
+
+    <div class="pr-instr" aria-live="polite">
+      <p id="nextNotes" class="pr-next">Loading…</p>
+      <p id="progress" class="pr-progress"></p>
+      <button id="pedalChip" type="button" class="pr-pedal" hidden><span class="pr-pedal__mark"></span><span id="pedalText">Pedal</span></button>
+    </div>
+
+    <div class="pr-strip">
+      <span class="pr-strip__label">Bars</span>
+      <div id="barStrip" class="bar-strip" role="img" aria-label="Practice stats per bar" title="Click a bar to repeat it, drag across bars to repeat several"></div>
+      <span id="rangeText" class="pr-strip__range"></span>
+      <div class="slot" id="slot-bars-meta"></div>
+    </div>
+  </div>
+
+  <div class="pr-dockrow">
+    <div class="pp-dock" role="toolbar" aria-label="Practice controls">
+      <div class="pp-seg pp-seg--ink" role="group" aria-label="Hands">
+        <button type="button" class="pp-seg__opt" data-hands="L" title="Left hand (2)"><span class="pp-hand pp-hand--left"></span>Left</button>
+        <button type="button" class="pp-seg__opt" data-hands="RL" title="Both hands (3)">Both</button>
+        <button type="button" class="pp-seg__opt" data-hands="R" title="Right hand (1)"><span class="pp-hand pp-hand--right"></span>Right</button>
       </div>
+      <span class="pp-dock__sep" aria-hidden="true"></span>
+      <button id="restartBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Start again" title="Start again (R)">${icon('start-again')}</button>
+      <button id="backBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Back one note" title="Back one note (←)">${icon('back-note')}</button>
+      <button id="playBtn" type="button" class="pp-play" aria-label="Start" title="Start or pause (Space)" hidden>${icon('play')}</button>
+      <button id="skipBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Skip this note" title="Skip this note (→)">${icon('skip-note')}</button>
+      <span class="pp-dock__sep" aria-hidden="true"></span>
+      <div class="pp-stepper" role="group" aria-label="Speed">
+        <button id="slowerBtn" type="button" class="pp-icon-btn" aria-label="Slower" title="Slower ([)">${icon('slower')}</button>
+        <div class="pp-stepper__value" id="tempoValue"><span id="tempoLabel" class="pp-stepper__num">60%</span><span class="pp-stepper__unit">speed</span></div>
+        <button id="fasterBtn" type="button" class="pp-icon-btn" aria-label="Faster" title="Faster (])">${icon('faster')}</button>
+      </div>
+      <span class="pp-dock__sep" aria-hidden="true"></span>
+      <div class="slot" id="slot-bars"></div>
     </div>
+  </div>
 
-    <div class="slot" id="slot-bars"></div>
-
-    <div class="group tempo-group">
-      <span class="label">Tempo</span>
-      <input id="tempo" type="range" min="30" max="100" step="5" value="60" aria-label="Tempo percent">
-      <span id="tempoLabel" class="value">60%</span>
-    </div>
-
-    <div class="group">
-      <button id="playBtn" type="button" class="primary" title="Start or pause (Space)" hidden>▶ Start</button>
-      <button id="backBtn" type="button" title="Previous note (←)">◀ Back</button>
-      <button id="restartBtn" type="button" title="Restart range (R)">Restart</button>
-      <button id="skipBtn" type="button" title="Skip this note (→)">Skip ▶</button>
-      <label class="check" title="Click on every beat in play-along (M)"><input id="metroChk" type="checkbox"> Metronome</label>
-    </div>
-
-    <div class="slot" id="slot-listen"></div>
-    <div class="slot" id="slot-sound"></div>
-    <div class="slot" id="slot-record"></div>
-
-    <div class="group">
-      <span class="label">Look ahead</span>
-      <input id="lookahead" type="range" min="1" max="6" step="1" value="2" aria-label="Bars visible ahead">
-      <label class="check" title="Show only the keys this piece uses, so they are bigger"><input id="fitChk" type="checkbox"> Zoom keys</label>
-      <label class="check" id="strictLabel" title="A wrong key that is still held stops the chord from counting"><input id="strictChk" type="checkbox" checked> Strict</label>
-      <label class="check"><input id="namesChk" type="checkbox" checked> Names</label>
-      <label class="check" title="Show the notes as sheet music, with the current bar highlighted"><input id="sheetChk" type="checkbox" checked> Sheet</label>
-    </div>
-  </section>
-
-  <section class="status" aria-live="polite">
-    <div class="bar-readout"><span class="muted">Bar</span> <span id="barNow">–</span><span class="muted"> / <span id="barTotal">–</span></span></div>
-    <div id="nextNotes" class="next-notes">Loading…</div>
-    <div id="progress" class="progress muted"></div>
-  </section>
-
-  <section class="bars-panel" aria-label="Bars">
-    <div id="barStrip" class="bar-strip" role="img" aria-label="Practice stats per bar" title="Click a bar to loop it, drag across bars to loop several"></div>
-    <div class="bars-meta"><div class="slot" id="slot-bars-meta"></div></div>
-  </section>
-
-  <section id="sheetPanel" class="sheet" aria-label="Sheet music">
-    <canvas id="sheet"></canvas>
-  </section>
-
-  <main class="stage" id="stage">
+  <section id="stage" class="pr-stage" aria-label="Falling notes" hidden>
     <canvas id="waterfall"></canvas>
-    <div class="slot" id="slot-drop"></div>
-    <div id="message" class="message" hidden></div>
-    <div id="toast" class="toast" role="status" hidden></div>
-  </main>
+  </section>
 
-  <footer class="keys">
-    <canvas id="keyboard" title="Click keys to test without a piano"></canvas>
-  </footer>`;
+  <footer class="pr-keys">
+    <canvas id="keyboard" title="Click the keys to try it without a piano"></canvas>
+  </footer>
+
+  <div class="slot" id="slot-drop"></div>
+  <div id="message" class="message" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>`;
 }
 
 function mount(app, shell) {
   const { settings } = app;
   const kbCanvas = $('keyboard');
 
+  // ---------- colours of the canvases follow the Look ----------
+
+  const paint = () => {
+    setCanvasColors(tokenColor);
+    setSheetColors(tokenColor);
+    if (app.sheet) app.sheet.key = null; // redraw the sheet in the new colours
+  };
+  paint();
+  onThemeChange(paint);
+
+  // the canvases change size with the view switch and the rows that wrap, not only with the window
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => app.resize());
+    for (const el of [$('sheetPanel'), $('stage'), kbCanvas]) if (el) ro.observe(el);
+  }
+
   // ---------- top bar ----------
 
-  $('pieceSelect').addEventListener('change', (e) => app.selectPiece(e.target.value));
+  $('homeBtn').addEventListener('click', () => app.show('home'));
   $('pdfBtn').addEventListener('click', () => app.openPdf());
-  $('deviceSelect').addEventListener('change', (e) => {
-    if (e.target.value) app.midi.select(e.target.value);
-  });
   $('retryBtn').addEventListener('click', () => app.midi.retry());
   $('helpBtn').addEventListener('click', () => app.open('help'));
   $('guideBtn').addEventListener('click', () => app.openGuide('guide'));
   $('versionBtn').addEventListener('click', () => app.openGuide('news'));
   $('settingsBtn').addEventListener('click', () => app.open('settings'));
-  $('versionBtn').textContent = 'v' + app.VERSION;
-
-  function renderLibrary() {
-    const library = app.library;
-    const sel = $('pieceSelect');
-    sel.innerHTML = '';
-    const groups = [
-      ['My pieces (my-pieces/ folder)', library.filter((p) => p.source === 'mine')],
-      ['Demo pieces', library.filter((p) => p.source === 'folder')],
-      ['Opened in this browser', library.filter((p) => p.source === 'imported' || p.source === 'session')],
-    ];
-    for (const [label, items] of groups) {
-      if (!items.length) continue;
-      const g = document.createElement('optgroup');
-      g.label = label;
-      for (const p of items) g.append(new Option(p.source === 'session' ? p.name + ' (this session)' : p.name, p.id));
-      sel.append(g);
-    }
-    if (!library.length) sel.append(new Option('No pieces: open a .mid file', ''));
-    if (app.entry) sel.value = app.entry.id;
-  }
+  $('pedalChip').addEventListener('click', () => app.open('sound'));
 
   function renderMidi() {
     const midi = app.midi;
-    const pill = $('midiStatus');
-    if (app.midiOff) {
-      pill.textContent = 'MIDI off';
-      pill.className = 'pill';
-      $('deviceSelect').replaceChildren(new Option('MIDI off', ''));
-      return;
-    }
-    const [text, cls] = STATUS_TEXT[midi.status] || [midi.status, 'wait'];
-    pill.textContent = midi.status === 'connected' ? `Connected: ${midi.selectedName}` : midi.status === 'disconnected' && midi.preferredName ? `Disconnected: ${midi.preferredName}` : text;
-    pill.className = 'pill ' + cls;
-    $('retryBtn').hidden = midi.status === 'connected';
-    const sel = $('deviceSelect');
-    const inputs = midi.inputs.filter((i) => i.state === 'connected');
-    sel.innerHTML = '';
-    if (!inputs.length) sel.append(new Option('No inputs', ''));
-    for (const i of inputs) sel.append(new Option(i.name, i.id));
-    if (inputs.length > 1) sel.append(new Option('All inputs', app.MidiInput.ALL));
-    if (midi.selectedId) sel.value = midi.selectedId;
-    sel.disabled = !inputs.length;
+    const chip = $('helpBtn');
+    let text;
+    let tone;
+    if (app.midiOff) (text = 'No piano'), (tone = 'off');
+    else if (midi.status === 'connected') (text = 'Piano connected'), (tone = 'on');
+    else if (midi.status === 'idle' || midi.status === 'requesting') (text = 'Looking for your piano'), (tone = 'looking');
+    else (text = 'No piano'), (tone = 'off');
+    $('midiStatus').textContent = text;
+    chip.className = 'pp-chip pr-chip' + (tone === 'on' ? '' : ' pp-chip--' + tone);
+    const detail = app.midiOff ? 'Started without a piano' : midi.status === 'connected' ? `Connected: ${midi.selectedName}` : (STATUS_TEXT[midi.status] || [midi.status])[0];
+    chip.title = `${detail}. Click if your piano is not showing up.`;
+    $('retryBtn').hidden = app.midiOff || tone !== 'off';
   }
 
   // ---------- practice controls ----------
 
   for (const b of document.querySelectorAll('[data-hands]')) b.addEventListener('click', () => app.setHands(b.dataset.hands));
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => app.setMode(b.dataset.mode));
-  $('tempo').addEventListener('input', (e) => app.setTempo(Number(e.target.value)));
+  $('slowerBtn').addEventListener('click', () => app.setTempo(settings.tempo - 5));
+  $('fasterBtn').addEventListener('click', () => app.setTempo(settings.tempo + 5));
   $('playBtn').addEventListener('click', () => app.togglePlay());
   $('restartBtn').addEventListener('click', () => app.restart());
   $('backBtn').addEventListener('click', () => app.back());
   $('skipBtn').addEventListener('click', () => app.skip());
-  $('metroChk').addEventListener('change', (e) => app.setSetting('metronome', e.target.checked));
-  $('lookahead').addEventListener('input', (e) => app.setSetting('lookahead', Number(e.target.value)));
-  $('fitChk').addEventListener('change', (e) => app.setSetting('fit', e.target.checked));
-  $('strictChk').addEventListener('change', (e) => app.setSetting('strict', e.target.checked));
-  $('namesChk').addEventListener('change', (e) => app.setSetting('names', e.target.checked));
-  $('sheetChk').addEventListener('change', (e) => app.setSetting('sheet', e.target.checked));
+  $('viewSheet').addEventListener('click', () => app.setSetting('sheet', true));
+  $('viewNotes').addEventListener('click', () => app.setSetting('sheet', false));
 
+  let playIcon = '';
   function sync() {
     const piece = app.piece;
     const engine = app.engine;
     for (const b of document.querySelectorAll('[data-hands]')) b.setAttribute('aria-pressed', String(b.dataset.hands === settings.hands));
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode));
-    $('tempo').value = settings.tempo;
     const bpm = piece ? Math.round((piece.tempoMap.mainBpm(piece.endTick) * settings.tempo) / 100) : null;
-    $('tempoLabel').textContent = `${settings.tempo}%` + (bpm ? ` · ${bpm} BPM` : '');
-    $('strictChk').checked = settings.strict;
-    $('namesChk').checked = settings.names;
-    $('fitChk').checked = settings.fit;
-    $('metroChk').checked = settings.metronome;
-    $('lookahead').value = settings.lookahead;
-    $('sheetChk').checked = settings.sheet;
-    $('sheetPanel').hidden = !settings.sheet || !app.sheet.available;
+    $('tempoLabel').textContent = `${settings.tempo}%`;
+    $('tempoValue').title = bpm ? `${bpm} beats a minute` : '';
+    $('slowerBtn').disabled = settings.tempo <= 30;
+    $('fasterBtn').disabled = settings.tempo >= 100;
+
+    // one view at a time: the sheet music, or the falling notes when there is no sheet
+    const canSheet = app.sheet.available;
+    const sheetView = settings.sheet && canSheet;
+    $('sheetPanel').hidden = !sheetView;
+    $('stage').hidden = sheetView;
+    $('viewSheet').setAttribute('aria-pressed', String(sheetView));
+    $('viewNotes').setAttribute('aria-pressed', String(!sheetView));
+    $('viewSheet').disabled = !canSheet;
+    $('practiceMain').classList.toggle('pr-main--fill', sheetView);
+
     const play = app.isPlay();
+    const running = !!engine && play && !engine.paused;
     $('playBtn').hidden = !play;
-    $('playBtn').textContent = engine && play && !engine.paused ? '❚❚ Pause' : '▶ Start';
+    $('playBtn').setAttribute('aria-label', running ? 'Pause' : 'Start');
+    const want = running ? 'pause' : 'play';
+    if (want !== playIcon) $('playBtn').innerHTML = icon(want);
+    playIcon = want;
     $('backBtn').hidden = play;
     $('skipBtn').hidden = play;
-    $('strictLabel').hidden = play;
     $('versionBtn').classList.toggle('new', settings.seenVersion !== app.VERSION);
+
+    if (piece) {
+      const { from, to } = app.range();
+      const bars = from === to ? `bar ${from}` : `bars ${from} to ${to}`;
+      $('rangeText').textContent = from === 1 && to === piece.bars.length && !settings.loop ? 'The whole piece' : settings.loop ? `Repeating ${bars}` : `Playing ${bars} once`;
+      const mode = app.pedalMode();
+      $('pedalChip').hidden = mode === 'off' && !app.hasWrittenPedal();
+      $('pedalText').textContent = PEDAL[mode] || PEDAL.off;
+      $('pedalChip').dataset.pedal = mode;
+    }
   }
 
   // ---------- what to play now ----------
 
   let lastStatus = '';
+  const mark = (cls) => `<span class="pr-dot pr-dot--${cls}" aria-hidden="true"></span>`;
+  const ped = '<span class="ped" title="The sustain pedal is down">Ped.</span>';
   function updateStatus() {
     const { engine, piece, listen } = app;
     if (!engine) return;
     if (listen) {
       const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, listen.engine.clock))].number;
-      const ped = listen.player.sustained;
-      const key = 'listen|' + barNo + '|' + ped;
+      const down = listen.player.sustained;
+      const key = 'listen|' + barNo + '|' + down;
       if (key === lastStatus) return;
       lastStatus = key;
       $('barNow').textContent = barNo;
       const range = listen.from === listen.to ? `bar ${listen.from}` : `bars ${listen.from}–${listen.to}`;
-      $('nextNotes').innerHTML = `♪ Listening to ${range}${ped ? ' <span class="ped">Ped.</span>' : ''} <span class="muted">· ${app.sound.target === 'midi' ? 'on your piano' : 'on the speakers'} · Space or Esc to stop</span>`;
-      $('progress').textContent = 'then it is your turn';
+      $('nextNotes').innerHTML = `Listening to ${range}${down ? ' ' + ped : ''} <span class="muted">· ${app.sound.target === 'midi' ? 'on your piano' : 'on the speakers'}</span>`;
+      $('progress').textContent = 'Then it is your turn. Space or Esc stops it.';
       return;
     }
     const clock = Math.max(0, engine.clock - app.snapOffset);
@@ -232,37 +238,37 @@ function mount(app, shell) {
     let progress = '';
     if (app.isPlay()) {
       const s = engine.stats;
-      if (engine.paused && !engine.done) next = '<span class="muted">Paused · Space to start</span>';
+      if (engine.paused && !engine.done) next = '<span class="muted">Press play or Space to start</span>';
       else if (engine.countingIn) {
         const bar = piece.bars[engine.options.fromBar - 1];
         const left = Math.ceil((engine.rangeStart - engine.clock) / bar.beatTicks);
-        next = `<span class="muted">Count-in</span> ${left}`;
+        next = `Get ready… <b>${left}</b>`;
       } else {
         const acc = engine.accuracy;
-        next = `<span class="good">${s.ontime} on time</span> <span class="muted">·</span> ${s.early} early <span class="muted">·</span> ${s.late} late <span class="muted">·</span> ${s.missed} missed <span class="muted">·</span> <span class="${s.wrong ? 'bad' : ''}">${s.wrong} wrong</span>`;
+        next = `<b>${s.ontime}</b> on time <span class="muted">·</span> ${s.early} early <span class="muted">·</span> ${s.late} late <span class="muted">·</span> ${s.missed} missed <span class="muted">·</span> ${s.wrong} wrong`;
         if (acc != null) next += ` <span class="muted">·</span> <b>${Math.round(acc * 100)}%</b>`;
       }
-      progress = `${s.total} notes in range${settings.loop ? ` · pass ${engine.loopCount + 1}` : ''}`;
-      if (app.accomp.sustained) next += ' <span class="ped">Ped.</span>';
+      progress = `${s.total} notes in these bars${settings.loop ? ` · round ${engine.loopCount + 1}` : ''}`;
+      if (app.accomp.sustained) next += ' ' + ped;
     } else {
       const step = engine.step;
       if (step) {
         const parts = [];
-        for (const [hand, cls, label] of [[RIGHT, 'r', 'RH'], [LEFT, 'l', 'LH']]) {
+        for (const [hand, cls, label] of [[RIGHT, 'right', 'right hand'], [LEFT, 'left', 'left hand']]) {
           const ps = [...step.handOf].filter(([, h]) => h === hand || h === 'B').map(([p]) => p).sort((a, b) => a - b);
           if (!ps.length) continue;
-          const names = ps.map((p) => `<span class="${engine.fresh.has(p) ? 'good' : cls}">${noteName(p, piece.preferFlats)}</span>`).join(' ');
-          parts.push(`<span class="muted">${label}</span> ${names}`);
+          const names = ps.map((p) => `<b class="${engine.fresh.has(p) ? 'good' : ''}">${noteName(p, piece.preferFlats).replace(/-?\d+$/, '')}</b>`).join(' ');
+          parts.push(`${names} with your ${mark(cls)}${label}`);
         }
-        next = parts.join('<span class="muted"> · </span>');
-        if (engine.waiting && engine.wrongHeld.size && settings.strict) next += ' <span class="muted">(release the red key)</span>';
+        next = parts.length ? 'Play ' + parts.join(' and ') : '';
+        if (engine.waiting && engine.wrongHeld.size && settings.strict) next += ' <span class="muted">(let go of the red key)</span>';
       } else if (engine.steps.length) {
-        next = settings.loop ? '<span class="muted">Range done, looping…</span>' : '<span class="muted">Range done</span>';
+        next = settings.loop ? '<span class="muted">Well done. Once more from the start…</span>' : '<span class="muted">You reached the end of these bars</span>';
       }
-      if (app.accomp.sustained) next += ' <span class="ped">Ped.</span>';
+      if (app.accomp.sustained) next += ' ' + ped;
       const s = engine.stats;
       progress = engine.steps.length
-        ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · wrong keys ${s.wrong}${s.skipped ? ` · skipped ${s.skipped}` : ''}${settings.loop ? ` · loop ${engine.loopCount + 1}` : ''}`
+        ? `Note ${Math.min(engine.index + 1, engine.steps.length)} of ${engine.steps.length} · ${s.wrong} wrong ${s.wrong === 1 ? 'key' : 'keys'}${s.skipped ? ` · ${s.skipped} skipped` : ''}${settings.loop ? ` · round ${engine.loopCount + 1}` : ''}`
         : '';
     }
     const key = barNo + '|' + next + '|' + progress;
@@ -298,7 +304,7 @@ function mount(app, shell) {
     toastTimer = setTimeout(() => (t.hidden = true), ms);
   }
 
-  // ---------- bar strip: click a bar to loop it, drag across bars to loop several ----------
+  // ---------- bar strip: click a bar to repeat it, drag across bars to repeat several ----------
 
   let stripCells = [];
   let stripNow = -1;
@@ -328,12 +334,12 @@ function mount(app, shell) {
       const step = scoreStep(sum.score);
       const sel = stripDrag && b >= Math.min(stripDrag.from, stripDrag.to) && b <= Math.max(stripDrag.from, stripDrag.to);
       c.className = 'cell ' + (step < 0 ? 'nodata' : 's' + step) + (b >= from && b <= to ? ' inrange' : '') + (b === stripNow ? ' now' : '') + (sel ? ' sel' : '');
-      const by = Object.entries(sum.byHand).map(([h, v]) => `${h === 'R' ? 'RH' : 'LH'} ${Math.round(v * 100)}%`).join(', ');
-      c.title = step < 0 ? `Bar ${b}: not practised yet` : `Bar ${b}: ${Math.round(sum.score * 100)}% mistakes (${by}), ${sum.passes} pass${sum.passes === 1 ? '' : 'es'}`;
+      const by = Object.entries(sum.byHand).map(([h, v]) => `${h === 'R' ? 'right hand' : 'left hand'} ${Math.round(v * 100)}%`).join(', ');
+      c.title = step < 0 ? `Bar ${b}: not practised yet` : `Bar ${b}: ${Math.round(sum.score * 100)}% slips (${by}), ${sum.passes} ${sum.passes === 1 ? 'round' : 'rounds'}`;
     });
     strip.classList.toggle('dense', n > 120);
     const weak = stripCells.map((c, i) => [i + 1, barScore(data, i + 1, hands)]).filter(([, v]) => v != null && v >= 0.1).sort((x, y) => y[1] - x[1]).slice(0, 8);
-    strip.setAttribute('aria-label', weak.length ? `Bars with the most mistakes: ${weak.map(([b, v]) => `bar ${b} ${Math.round(v * 100)}%`).join(', ')}` : 'No bar with many mistakes yet');
+    strip.setAttribute('aria-label', weak.length ? `Bars with the most slips: ${weak.map(([b, v]) => `bar ${b} ${Math.round(v * 100)}%`).join(', ')}` : 'No bar with many slips yet');
   }
 
   function barCursor(barNo) {
@@ -420,8 +426,8 @@ function mount(app, shell) {
     if (k === 'r' || k === 'R') app.restart();
     else if (k === ' ') {
       if (app.listen) app.stopListen(); // Space always stops a Listen
-      else if (app.isPlay()) app.togglePlay(); // play-along: start / pause
-      else app.startListen(); // wait mode: hear this phrase, then carry on
+      else if (app.isPlay()) app.togglePlay(); // play in time: start / pause
+      else app.startListen(); // learn: hear this phrase, then carry on
     }
     else if (k === 'h' || k === 'H') app.toggleListen();
     else if (k === 'Escape' && app.listen) app.stopListen();
@@ -443,10 +449,10 @@ function mount(app, shell) {
   return {
     sync,
     frame: updateStatus,
-    libraryChanged: renderLibrary,
     pieceChanged() {
       const e = app.entry;
-      $('pieceSelect').value = e.id;
+      $('pieceTitle').textContent = e.name;
+      $('pieceSource').textContent = SOURCE[e.source] || '';
       $('barTotal').textContent = app.piece.bars.length;
       $('pdfBtn').hidden = !e.pdf;
       stripCells = [];

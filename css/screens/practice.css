@@ -1,2 +1,85 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/practice.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* Practice (Music Stand): top bar, title, sheet music or falling notes, what to play now, bar strip, dock, keys.
+   Owned by js/ui/practice.js. Tokens only (css/tokens.css), components from css/components.css. */
+
+/* top bar: Home, the mode, the piano, Sound, Record, Settings */
+.pr-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--line); background: var(--paper); }
+.pr-home { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch); padding: 0 var(--space-3) 0 2px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: 500 17px/1 var(--font-sans); cursor: pointer; }
+.pr-home svg { width: 22px; height: 22px; }
+.pr-top__end { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.pr-chip { height: var(--touch); border: 0; cursor: pointer; }
+.pr-version { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--graphite); font: var(--type-caption); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pr-version.new { background: var(--sky); color: #1d1d1f; }
+
+/* the music column: title, sheet, what to play now, bar strip */
+.pr-main { flex: none; display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: var(--content-max); min-height: 0; margin: 0 auto; box-sizing: border-box; padding: var(--space-5) var(--space-6) var(--space-2); }
+.pr-main--fill { flex: 1 1 auto; }
+.pr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.pr-eyebrow { margin: 0 0 6px; font: var(--type-label); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.pr-name { margin: 0; font: var(--type-large-title); letter-spacing: var(--type-large-title-tracking); overflow-wrap: anywhere; }
+.pr-sub { margin: 6px 0 0; font: var(--type-body); color: var(--graphite); }
+.pr-sub:empty { display: none; }
+.pr-head__end { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.pr-sheet { flex: 1 1 auto; min-height: 140px; max-height: 340px; box-sizing: border-box; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--paper); overflow: hidden; }
+.pr-sheet canvas { display: block; width: 100%; height: 100%; }
+
+/* what to play now: "Play D with your right hand and G B D with your left hand" */
+.pr-instr { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-5); min-height: 40px; }
+.pr-next { flex: 1 1 auto; margin: 0; font: var(--type-instruction); }
+.pr-next b { font-weight: 700; }
+.pr-next b.good { color: var(--sky-deep); }
+.pr-dot { display: inline-block; width: 12px; height: 12px; margin: 0 6px 0 2px; border-radius: 50%; vertical-align: 1px; }
+.pr-dot--right { background: var(--hand-right); }
+.pr-dot--left { background: var(--hand-left); }
+.pr-progress { margin: 0; font: 500 15px/20px var(--font-sans); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.pr-pedal { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--ink-2); font: 600 14px/1 var(--font-sans); cursor: pointer; }
+.pr-pedal__mark { width: 14px; height: 3px; border-radius: 2px; background: var(--pedal-written); }
+.pr-pedal[data-pedal="auto"] .pr-pedal__mark { background: var(--pedal-suggested); }
+.pr-pedal[data-pedal="off"] .pr-pedal__mark { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ped { display: inline-block; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--mist); color: var(--graphite); font: 600 13px/1 var(--font-sans); vertical-align: 3px; }
+
+/* bar strip: bars being repeated in sky, slips in grey (darker = more), the bar playing outlined */
+.pr-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.pr-strip__label { font: var(--type-label); }
+.pr-strip__range { font: 500 15px/20px var(--font-sans); color: var(--graphite); }
+.bar-strip { flex: 1 1 420px; display: flex; align-items: center; gap: var(--space-1); height: 24px; cursor: pointer; touch-action: none; user-select: none; }
+.bar-strip .cell { flex: 1; min-width: 0; height: 8px; border-radius: 4px; }
+.bar-strip.dense { gap: 1px; }
+.bar-strip.dense .cell { border-radius: 1px; }
+.cell { display: inline-block; border-radius: 3px; background: var(--line); }
+.cell.nodata { background: var(--line); }
+.cell.s0 { background: var(--heat-2); }
+.cell.s1 { background: color-mix(in srgb, var(--heat-2), var(--heat-3)); }
+.cell.s2 { background: var(--heat-3); }
+.cell.s3 { background: color-mix(in srgb, var(--heat-3), var(--heat-4)); }
+.cell.s4 { background: var(--heat-4); }
+.bar-strip .cell.inrange { background: var(--sky); }
+.bar-strip .cell.now { outline: 2px solid var(--ink); outline-offset: 2px; }
+.bar-strip .cell.sel { background: var(--sky-deep); }
+
+/* the dock: the five things always in view */
+.pr-dockrow { flex: none; display: flex; justify-content: center; padding: var(--space-1) var(--space-4) var(--space-4); }
+.pp-dock .pp-seg--ink .pp-seg__opt { padding: 0 16px; }
+.pp-dock button:disabled { opacity: 0.4; cursor: default; }
+
+/* falling notes and the keyboard (the canvases draw in the token colours, see js/ui/practice.js) */
+.pr-stage { position: relative; flex: 1 1 auto; min-height: 120px; }
+.pr-stage canvas, .pr-keys canvas { display: block; width: 100%; height: 100%; }
+.pr-keys { flex: none; height: clamp(130px, 22vh, var(--key-height)); }
+#keyboard { cursor: pointer; touch-action: none; }
+
+/* laptops and small windows */
+@media (max-height: 820px) {
+  .pr-top { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  .pr-main { gap: var(--space-3); padding-top: var(--space-3); }
+  .pr-name { font: var(--type-title); letter-spacing: var(--type-title-tracking); }
+  .pr-next { font-size: 19px; line-height: 26px; }
+  .pr-dockrow { padding-bottom: var(--space-2); }
+}
+@media (max-width: 700px) {
+  .pr-top { padding: var(--space-2) var(--space-3); }
+  .pr-main { padding: var(--space-3) var(--space-4) var(--space-1); }
+  .pr-name { font: var(--type-title); letter-spacing: var(--type-title-tracking); }
+  .pr-dockrow { padding: var(--space-1) var(--space-2) var(--space-2); }
+}

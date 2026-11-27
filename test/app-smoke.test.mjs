@@ -170,11 +170,11 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   // play-along
   key('p');
   frames(5);
-  assert.match(byId('playBtn').textContent, /Start/);
+  assert.equal(byId('playBtn').getAttribute('aria-label'), 'Start');
   assert.equal(byId('playBtn').hidden, false);
   key(' '); // start
   frames(60);
-  assert.match(byId('nextNotes').innerHTML, /Count-in/);
+  assert.match(byId('nextNotes').innerHTML, /Get ready/);
   frames(400); // through the count-in and into the music
   assert.match(byId('nextNotes').innerHTML, /missed/, 'nobody plays, so notes are missed');
   frames(300);

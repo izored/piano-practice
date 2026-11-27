@@ -3,6 +3,8 @@
 import { COLORS, roundRect } from './keyboard.js';
 import { noteName } from './piece.js';
 
+const FONT = 'Inter, system-ui, sans-serif';
+
 /**
  * view: {
  *   piece, layout, clock (tick at the bottom edge), pxPerTick,
@@ -16,7 +18,7 @@ import { noteName } from './piece.js';
  */
 export function drawWaterfall(ctx, w, h, v) {
   const { piece, layout, clock, pxPerTick } = v;
-  ctx.fillStyle = '#101218';
+  ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, w, h);
   if (!piece || !layout.keys) return;
 
@@ -26,16 +28,16 @@ export function drawWaterfall(ctx, w, h, v) {
   // key lanes: darker under black keys, thin lines at B|C and E|F
   for (const [p, k] of layout.keys) {
     if (k.black) {
-      ctx.fillStyle = '#0c0e13';
+      ctx.fillStyle = COLORS.surface;
       ctx.fillRect(k.x, 0, k.w, h);
     } else if (p % 12 === 0 || p % 12 === 5) {
-      ctx.fillStyle = p % 12 === 0 ? '#232836' : '#1a1e28';
+      ctx.fillStyle = p % 12 === 0 ? COLORS.line : COLORS.mist;
       ctx.fillRect(Math.round(k.x), 0, 1, h);
     }
   }
 
   // beats and bars
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.font = `600 12px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
   for (const b of piece.bars) {
@@ -43,14 +45,14 @@ export function drawWaterfall(ctx, w, h, v) {
     if (b.startTick > topTick) break;
     for (let t = b.startTick + b.beatTicks; t < b.endTick; t += b.beatTicks) {
       if (t < clock || t > topTick) continue;
-      ctx.fillStyle = '#181c25';
+      ctx.fillStyle = COLORS.mist;
       ctx.fillRect(0, Math.round(y(t)), w, 1);
     }
     if (b.startTick >= clock) {
       const yy = Math.round(y(b.startTick));
-      ctx.fillStyle = '#2e3544';
+      ctx.fillStyle = COLORS.line;
       ctx.fillRect(0, yy, w, 1);
-      ctx.fillStyle = '#6f7889';
+      ctx.fillStyle = COLORS.soft;
       ctx.fillText(String(b.number), 6, yy - 3);
     }
   }
@@ -59,11 +61,11 @@ export function drawWaterfall(ctx, w, h, v) {
   if (v.pedal && v.pedal.laneW > 0) {
     const lx = v.pedal.laneX;
     const lw = v.pedal.laneW;
-    ctx.fillStyle = '#0c0e13';
+    ctx.fillStyle = COLORS.surface;
     ctx.fillRect(lx, 0, lw, h);
-    ctx.fillStyle = '#232836';
+    ctx.fillStyle = COLORS.line;
     ctx.fillRect(Math.round(lx), 0, 1, h);
-    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.font = `600 10px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     for (const iv of v.pedal.intervals) {
@@ -71,13 +73,13 @@ export function drawWaterfall(ctx, w, h, v) {
       const y0 = Math.max(0, y(iv.up)) + 1;
       const y1 = Math.min(h, y(iv.down));
       if (y1 - y0 < 2) continue;
-      ctx.globalAlpha = v.pedal.suggested ? 0.55 : 0.9;
-      ctx.fillStyle = '#c9ced8';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = v.pedal.suggested ? COLORS.pedalSuggested : COLORS.pedalWritten;
       roundRect(ctx, lx + 6, y0, lw - 12, y1 - y0, Math.min(4, (lw - 12) / 3));
       ctx.fill();
       ctx.globalAlpha = 1;
       if (y1 - y0 > 26) {
-        ctx.fillStyle = '#0b0d11';
+        ctx.fillStyle = v.pedal.suggested ? COLORS.paper : COLORS.onInk;
         ctx.fillText('Ped', lx + lw / 2, y1 - 4);
       }
     }
@@ -85,20 +87,22 @@ export function drawWaterfall(ctx, w, h, v) {
   }
 
   // outside the practice range
-  ctx.fillStyle = 'rgba(5,6,9,0.62)';
+  ctx.fillStyle = COLORS.paper;
+  ctx.globalAlpha = 0.7;
   if (v.rangeEnd < topTick) ctx.fillRect(0, 0, w, Math.max(0, y(v.rangeEnd)));
   if (v.rangeStart > clock) ctx.fillRect(0, y(v.rangeStart), w, h - y(v.rangeStart));
+  ctx.globalAlpha = 1;
   if (v.rangeEnd < topTick && v.rangeEnd > clock) {
     const yy = y(v.rangeEnd);
-    ctx.fillStyle = '#8a93a6';
+    ctx.fillStyle = COLORS.soft;
     ctx.fillRect(0, yy, w, 2);
     ctx.textAlign = 'right';
-    ctx.fillText(v.loop ? 'loop end' : 'end of range', (v.pedal && v.pedal.laneW ? v.pedal.laneX : w) - 8, yy - 4);
+    ctx.fillText(v.loop ? 'back to the start of these bars' : 'end of these bars', (v.pedal && v.pedal.laneW ? v.pedal.laneX : w) - 8, yy - 4);
     ctx.textAlign = 'left';
   }
   if (v.rangeStart > clock && v.rangeStart < topTick) {
     const yy = y(v.rangeStart);
-    ctx.fillStyle = '#8a93a6';
+    ctx.fillStyle = COLORS.soft;
     ctx.fillRect(0, yy, w, 2);
   }
 
@@ -126,7 +130,7 @@ export function drawWaterfall(ctx, w, h, v) {
     const nw = k.w - inset * 2;
     const r = Math.min(5, nw / 3);
 
-    let color = COLORS[n.hand];
+    let color = n.hand === 'L' ? COLORS.L : COLORS.R;
     let alpha = practised ? 1 : 0.2;
     if (state === 'done') alpha = 0.4;
     else if (state === 'ontime') color = COLORS.ok;
@@ -139,7 +143,7 @@ export function drawWaterfall(ctx, w, h, v) {
       const t0 = Math.max(0, y(ringEnd));
       if (t1 - t0 > 1) {
         ctx.globalAlpha = practised ? 0.26 : 0.1;
-        ctx.fillStyle = COLORS[n.hand];
+        ctx.fillStyle = n.hand === 'L' ? COLORS.L : COLORS.R;
         roundRect(ctx, x + nw * 0.28, t0, nw * 0.44, t1 - t0, Math.min(3, nw * 0.2));
         ctx.fill();
       }
@@ -157,19 +161,19 @@ export function drawWaterfall(ctx, w, h, v) {
     }
     if (state === 'current' || (v.sounding && v.sounding.has(n.pitch) && n.startTick <= clock && n.endTick > clock)) {
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = COLORS.ink;
       ctx.lineWidth = 2;
       ctx.stroke();
     } else if (state === 'missed') {
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = COLORS.bad;
+      ctx.strokeStyle = COLORS.soft; // missed: quiet, red is only for a wrong key you hold
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
     if (v.names && practised && nw >= 14 && hh >= fs + 4) {
-      ctx.fillStyle = '#0b0d11';
-      ctx.font = `700 ${fs}px system-ui, sans-serif`;
+      ctx.fillStyle = COLORS.label;
+      ctx.font = `700 ${fs}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(noteName(n.pitch, piece.preferFlats).replace(/-?\d+$/, ''), x + nw / 2, y1 - 3);
@@ -179,7 +183,7 @@ export function drawWaterfall(ctx, w, h, v) {
 
   // play-along feedback labels, rising and fading above the key
   if (v.feedback && v.feedback.length) {
-    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.font = `700 13px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     for (const f of v.feedback) {
@@ -196,8 +200,8 @@ export function drawWaterfall(ctx, w, h, v) {
   }
 
   // now line
-  ctx.fillStyle = 'rgba(231,233,238,0.35)';
-  ctx.fillRect(0, h - 2, w, 2);
+  ctx.fillStyle = COLORS.lineStrong;
+  ctx.fillRect(0, h - 1, w, 1);
 }
 
 function firstAtOrAfter(notes, tick) {

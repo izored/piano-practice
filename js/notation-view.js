@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Draws the notation from js/notation.js with VexFlow (vendor/vexflow, MIT), on a canvas:
 // one line of a few bars around the current bar, the current bar highlighted and the notes
-// you have to play now coloured by hand.
+// you have to play now in the "now" colour.
 import { buildNotation, vexKey, diatonicStep } from './notation.js';
 
-const PAPER = '#f4f1ea';
-const INK = '#1b1d22';
-const HIGHLIGHT = '#f6e3a1';
-const HAND_INK = { R: '#1f64b8', L: '#a35a00' };
+// Colours from the design tokens (setSheetColors). The notation stays in ink; the current bar sits on sky-wash and the
+// notes to play now are sky-deep, in both hands (the staff says which hand). Defaults: the light theme.
+const C = { paper: '#ffffff', ink: '#1d1d1f', wash: '#e6f4ff', now: '#0a6ebd', soft: '#6e6e73', suggested: '#8e8e93' };
+const TOKENS = { paper: 'paper', ink: 'ink', wash: 'sky-wash', now: 'sky-deep', soft: 'graphite', suggested: 'pedal-suggested' };
+
+/** Read the colours again from the tokens, e.g. setSheetColors(tokenColor) after the Look changes. */
+export function setSheetColors(read) {
+  for (const [k, t] of Object.entries(TOKENS)) {
+    const v = String(read(t, C[k]) || '').trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) C[k] = v;
+  }
+}
 const REST_KEY = { treble: 'b/4', bass: 'd/3' };
 const STAFF_GAP = 92; // px between the tops of the two staves
 const LEFT = 22; // room for the brace
@@ -88,15 +96,15 @@ export class SheetView {
     c.height = Math.round(height * dpr);
     const g = this.ctx2d;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = PAPER;
+    g.fillStyle = C.paper;
     g.fillRect(0, 0, width, height);
 
     const scale = Math.max(0.45, Math.min(1.1, height / needed));
     g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
     const W = width / scale;
     const ctx = new VF.CanvasContext(g);
-    ctx.setFillStyle(INK);
-    ctx.setStrokeStyle(INK);
+    ctx.setFillStyle(C.ink);
+    ctx.setStrokeStyle(C.ink);
 
     try {
       this.draw(VF, ctx, g, model, piece, state.barNo, hl, W, 8 + extraTop, { intervals: pedalHere, suggested: pedal.suggested, line: Math.max(0, Math.ceil(below / 2) - 1) });
@@ -104,15 +112,15 @@ export class SheetView {
     } catch (e) {
       this.error = e;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = INK;
-      g.font = '14px system-ui, sans-serif';
+      g.fillStyle = C.ink;
+      g.font = '14px Inter, system-ui, sans-serif';
       g.fillText(`Could not draw these bars: ${e.message}`, 12, 24);
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#6b6f78';
-    g.font = '12px system-ui, sans-serif';
+    g.fillStyle = C.soft;
+    g.font = '500 12px Inter, system-ui, sans-serif';
     g.textAlign = 'right';
-    g.fillText('Notation drawn from the MIDI file (simplified)' + (pedalHere.length && pedal.suggested ? ' · pedal: suggested' : ''), width - 10, height - 8);
+    g.fillText('Drawn from the MIDI file, simplified' + (pedalHere.length && pedal.suggested ? ' · pedal: suggested' : ''), width - 10, height - 8);
     g.textAlign = 'left';
     return { first, last };
   }
@@ -154,7 +162,7 @@ export class SheetView {
         const y1 = low.getYForLine(4) + 22;
         const inset = i === 0 ? firstExtra - 12 : 0;
         g.save();
-        g.fillStyle = HIGHLIGHT;
+        g.fillStyle = C.wash;
         g.fillRect(x + inset, y0, w - inset, y1 - y0);
         g.restore();
       }
@@ -174,7 +182,7 @@ export class SheetView {
         const notes = [];
         const events = bar.staves[hand];
         events.forEach((ev, e) => {
-          const color = ev.noteIds.some((id) => hl.has(id)) ? HAND_INK[hand] : null;
+          const color = ev.noteIds.some((id) => hl.has(id)) ? C.now : null;
           const indices = ev.rest ? [] : ev.keys.map((_, j) => j);
           ev.pieces.forEach((p, k) => {
             const note = new VF.StaveNote({
@@ -250,7 +258,7 @@ export class SheetView {
     const lineStart = barStarts[0].x - 8;
     const lineEnd = endX - 4;
     const y = lowStave.getYForBottomText((pedal.line || 0) + 3);
-    const color = pedal.suggested ? '#8a8f98' : INK;
+    const color = pedal.suggested ? C.suggested : C.ink;
     g.save();
     g.strokeStyle = color;
     g.fillStyle = color;

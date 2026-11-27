@@ -81,7 +81,7 @@ function pedalView() {
 
 function pedalKey(tick, appDown) {
   // look a 16th ahead: the pedal goes down just after a change, the outline shows it is wanted now
-  return { x: layout.width, w: pedalLaneW(), target: !!piece && pedalWanted(tick + piece.ppq / 4), foot: footPedal, app: appDown };
+  return { x: layout.width, w: pedalLaneW(), target: !!piece && pedalWanted(tick + piece.ppq / 4), suggested: !!pedalInfo.suggested, foot: footPedal, app: appDown };
 }
 const enteredBars = new Set(); // wait mode: bars this pass reached at their first note
 let statsSaveFailed = false;
@@ -418,7 +418,7 @@ function onPlayResult({ note, kind, offsetMs }) {
   const now = performance.now();
   goodFlashes.set(note.pitch, now);
   const label = kind === 'ontime' ? 'on time' : `${kind} ${Math.round(Math.abs(offsetMs))} ms`;
-  addFeedback(note.pitch, label, kind === 'ontime' ? COLORS.ok : '#d8dde6');
+  addFeedback(note.pitch, label, kind === 'ontime' ? COLORS.ok : COLORS.soft);
 }
 
 function addFeedback(pitch, text, color) {
