@@ -28,7 +28,12 @@ dialog.gd-sheet[open] { display: flex; flex-direction: column; }
 .gd-doc img { max-width: 100%; border-radius: var(--radius-md); border: 1px solid var(--line); }
 .gd-doc hr { border: 0; height: 1px; background: var(--line); margin: var(--space-7) 0; }
 @media (max-width: 760px) {
-  dialog.gd-sheet { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; border-radius: 0; }
+  dialog.gd-sheet { width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; border-radius: 0; }
   .gd-head { grid-template-columns: auto 1fr auto; padding: var(--space-2) var(--space-3); }
   .gd-doc { padding: var(--space-5) var(--space-4) var(--space-8); }
+}
+@media (max-width: 520px) {
+  /* Back keeps its name for screen readers but shows only the arrow, so the close button stays in view */
+  #guideBackText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .gd-head .pp-seg__opt { padding: 0 12px; }
 }

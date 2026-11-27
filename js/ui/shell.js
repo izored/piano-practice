@@ -98,7 +98,7 @@ export class Shell {
   /** Show one screen ('connect', 'help', 'home' or 'practice') and hide the others. */
   show(name) {
     if (!this.sections[name]) return;
-    const changed = this.current !== name;
+    const changed = this.current !== null && this.current !== name; // not at start: no focus ring before a click
     for (const [n, s] of Object.entries(this.sections)) s.hidden = n !== name;
     this.current = name;
     // the button that was clicked is gone with the old screen: give focus to the new screen's title

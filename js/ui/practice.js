@@ -268,7 +268,10 @@ function mount(app, shell) {
     $('progress').textContent = progress;
   }
 
-  function showMessage(title, detail = '') {
+  // A message about practising ("Press Space", "End of these bars") shows on Practice only and waits there;
+  // one about what you just did (a file that would not open) shows on any screen: { everywhere: true }.
+  let pending = false; // a Practice message kept for when Practice shows again
+  function showMessage(title, detail = '', { everywhere = false } = {}) {
     const m = $('message');
     m.innerHTML = '';
     m.append(title);
@@ -277,11 +280,15 @@ function mount(app, shell) {
       s.textContent = detail;
       m.append(s);
     }
-    m.hidden = false;
+    m.dataset.everywhere = String(everywhere);
+    const here = everywhere || !shell.current || shell.current === 'practice';
+    m.hidden = !here;
+    pending = !here;
   }
 
   function hideMessage() {
     $('message').hidden = true;
+    pending = false;
   }
   $('message').addEventListener('click', hideMessage); // a message can always be put away
 
@@ -451,7 +458,12 @@ function mount(app, shell) {
     barCursor,
     midiChanged: renderMidi,
     screenShown(name) {
-      if (name === 'practice') return app.resize(); // the canvases had no size while another screen was showing
+      if (name === 'practice') {
+        if (pending) ($('message').hidden = false), (pending = false);
+        return app.resize(); // the canvases had no size while another screen was showing
+      }
+      const m = $('message');
+      if (!m.hidden && m.dataset.everywhere !== 'true') (m.hidden = true), (pending = true);
       // leaving Practice: nothing keeps playing behind Home or Help (Space would not reach it there)
       if (app.listen) app.stopListen();
       if (app.isPlay() && app.engine && !app.engine.paused) app.togglePlay();

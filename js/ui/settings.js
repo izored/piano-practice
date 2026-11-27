@@ -158,7 +158,14 @@ function mount(app) {
     for (const [id] of SECTIONS) $('stNav-' + id).setAttribute('aria-current', id === page ? 'page' : 'false');
     if ($('settingsMain').scrollTo) $('settingsMain').scrollTo(0, 0);
   }
-  for (const [id] of SECTIONS) $('stNav-' + id).addEventListener('click', () => show(id));
+  for (const [id] of SECTIONS) {
+    $('stNav-' + id).addEventListener('click', () => {
+      show(id);
+      // on a narrow window the list sits above the page: bring the page into view
+      const narrow = globalThis.matchMedia && globalThis.matchMedia('(max-width: 840px)').matches;
+      if (narrow && $('settingsMain').scrollIntoView) $('settingsMain').scrollIntoView({ block: 'start' });
+    });
+  }
 
   // ---------- Guide and What's new ----------
 
@@ -206,7 +213,8 @@ function mount(app) {
     const midi = app.midi;
     const sel = $('deviceSelect');
     const connected = !app.midiOff && midi.status === 'connected';
-    $('settingsPianoText').textContent = app.midiOff ? 'Started without a piano' : connected ? `${midi.selectedName}, connected` : 'No piano connected';
+    $('settingsPianoText').textContent = app.midiOff ? 'Started without a piano (the link says nomidi)' : connected ? `${midi.selectedName}, connected` : 'No piano connected';
+    $('settingsRetry').hidden = connected || app.midiOff;
     if (app.midiOff) {
       sel.replaceChildren(new Option('No piano (started without one)', ''));
       sel.disabled = true;

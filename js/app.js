@@ -101,7 +101,7 @@ const shell = new Shell([connect, help, home, practice, panelBars, panelListen, 
 const ui = shell.ui;
 const syncControls = () => shell.call('sync');
 const renderBars = () => shell.call('barsChanged');
-const showMessage = (title, detail) => ui.practice.showMessage(title, detail);
+const showMessage = (title, detail, opts) => ui.practice.showMessage(title, detail, opts);
 const hideMessage = () => ui.practice.hideMessage();
 const toast = (text, ms) => ui.practice.toast(text, ms);
 
@@ -182,7 +182,7 @@ const app = {
   open: (name, ...args) => shell.open(name, ...args),
   show: (name) => shell.show(name),
   toast: (t, ms) => toast(t, ms),
-  showMessage: (t, d) => showMessage(t, d),
+  showMessage: (t, d, o) => showMessage(t, d, o),
   hideMessage: () => hideMessage(),
 };
 
@@ -233,7 +233,7 @@ async function openEntry(e) {
   try {
     setPiece(e, await loadBytes(e));
   } catch (err) {
-    showMessage(`Could not open ${e.name}`, err.message);
+    showMessage(`Could not open ${e.name}`, err.message, { everywhere: true });
   }
 }
 
@@ -297,13 +297,13 @@ async function importFile(file) {
   try {
     loadPiece(data, { name }); // validate before keeping it
   } catch (err) {
-    showMessage(`${file.name} is not a MIDI file this app can read`, err.message);
+    showMessage(`${file.name} is not a MIDI file this app can read`, err.message, { everywhere: true });
     return;
   }
   let e = saveImported(name, data);
   if (!e) {
     e = { id: 'session:' + name, name, source: 'session' };
-    showMessage('Opened for this session only', 'Browser storage is full. To keep it, copy the file into the my-pieces/ folder.');
+    showMessage('Opened for this session only', 'Browser storage is full. To keep it, copy the file into the my-pieces/ folder.', { everywhere: true });
   }
   await refreshLibrary();
   if (e.source === 'session') {
@@ -1346,7 +1346,7 @@ async function start() {
   if (wanted && link.pedal) store.set('pp.piece.' + wanted.id, { ...store.get('pp.piece.' + wanted.id, {}), pedal: link.pedal });
   const first = wanted || library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
-  else showMessage('No pieces yet', 'Add a piece: open a MIDI file, or put .mid files in the my-pieces/ folder.');
+  else showMessage('No pieces yet', 'Add a piece: open a MIDI file, or put .mid files in the my-pieces/ folder.', { everywhere: true });
   requestAnimationFrame(frame);
   // ?open=settings | guide | news | help | home | connect | practice
   if (link.open === 'settings') shell.open('settings');
