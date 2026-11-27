@@ -1,6 +1,6 @@
 {
   "name": "piano-practice",
-  "version": "0.5.1",
+  "version": "0.5.0",
   "private": true,
   "description": "Local Web MIDI piano practice app: wait mode, falling notes, hands and bar loops for any MIDI file.",
   "license": "GPL-3.0-or-later",
