@@ -1,72 +1,118 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Which hand is which: pick the hand of each part of the MIDI file (saved per piece),
-// and remove an imported piece from the list.
+// Which hand is which: the hand of each part of the MIDI file (saved per piece), the split point for
+// parts played by both hands, and removing a piece added in this browser.
 import { noteName, RIGHT, LEFT, OFF, SPLIT } from '../piece.js';
+import { icon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
-const HAND_LABELS = { [RIGHT]: 'Right hand', [LEFT]: 'Left hand', [SPLIT]: 'Split by pitch', [OFF]: 'Ignore' };
+const CHOICES = [
+  [LEFT, 'Left', 'left'],
+  [RIGHT, 'Right', 'right'],
+  [SPLIT, 'Both', ''],
+  [OFF, 'Not played', ''],
+];
 
 function markup() {
   return `
-  <dialog id="partsDialog">
-    <form method="dialog" class="dialog-body">
-      <h2>Hands for this piece</h2>
-      <p class="muted">Pick which part of the MIDI file is played by which hand. This is saved per piece.</p>
-      <table class="parts">
-        <thead><tr><th>Part</th><th>Notes</th><th>Range</th><th>Hand</th></tr></thead>
-        <tbody id="partsBody"></tbody>
-      </table>
-      <p id="splitRow" class="split-row"><label>Split point: notes from <select id="splitSelect"></select> upward are right hand</label></p>
-      <p id="importedRow" hidden><button type="button" id="forgetBtn">Remove this imported piece from the list</button></p>
-      <div class="dialog-actions"><button value="cancel">Cancel</button><button type="button" id="partsApply" class="primary">Apply</button></div>
-    </form>
+  <dialog id="partsDialog" class="pp-panel pn-dialog pn-dialog--wide" aria-labelledby="partsTitle">
+    <div class="pp-panel__head">
+      <h2 id="partsTitle" class="pp-panel__title">Which hand is which</h2>
+      <form method="dialog"><button class="pp-icon-btn" value="cancel" aria-label="Close without changing">${icon('close')}</button></form>
+    </div>
+    <p class="pp-panel__note">We guessed from the file. Change a part if it is wrong; this is saved for the piece.</p>
+    <div id="partsBody" class="pp-group"></div>
+    <div id="splitRow" class="hd-split">
+      <span><span class="hd-split__title">Parts played by both hands</span><span class="pp-row__sub">Notes from this key up are the right hand</span></span>
+      <div class="pp-stepper" role="group" aria-label="Split point">
+        <button id="splitDown" type="button" class="pp-icon-btn" aria-label="Lower">${icon('slower')}</button>
+        <span class="pp-stepper__value"><span id="splitValue" class="pp-stepper__num">C4</span></span>
+        <button id="splitUp" type="button" class="pp-icon-btn" aria-label="Higher">${icon('faster')}</button>
+      </div>
+    </div>
+    <div class="hd-foot">
+      <button type="button" id="forgetBtn" class="hd-forget" hidden>Remove this piece from my list</button>
+      <button type="button" id="partsApply" class="pp-btn pp-btn--primary pp-btn--lg">Done</button>
+    </div>
   </dialog>`;
 }
 
-/** The Hands… button, in the Practice top bar for now. */
+/** The button that opens it, on Home. */
 function slots() {
-  return { 'slot-hands': '<button id="partsBtn" type="button" title="Which part is the right hand, which is the left">Hands…</button>' };
+  return { 'slot-home-hands': `<button id="partsBtn" type="button" class="pp-btn pp-btn--lg pp-btn--outline" title="Which part of the file is the right hand, which the left">Which hand is which</button>` };
 }
 
 function mount(app) {
-  function updateSplitRow() {
-    const anySplit = [...$('partsBody').querySelectorAll('select')].some((s) => s.value === SPLIT);
-    $('splitRow').hidden = !anySplit;
+  let map = {};
+  let split = 60;
+
+  function renderSplit() {
+    const piece = app.piece;
+    const any = Object.values(map).includes(SPLIT);
+    $('splitRow').classList.toggle('hd-split--off', !any);
+    $('splitDown').disabled = !any || split <= 36;
+    $('splitUp').disabled = !any || split >= 84;
+    $('splitValue').textContent = piece ? noteName(split, piece.preferFlats) : '–';
+    $('splitValue').title = split === 60 ? 'Middle C' : '';
+  }
+
+  function renderParts() {
+    const piece = app.piece;
+    const body = $('partsBody');
+    body.replaceChildren(...piece.parts.map((part, i) => {
+      const row = document.createElement('div');
+      row.className = 'pp-row hd-part';
+      const label = document.createElement('span');
+      const title = document.createElement('span');
+      title.className = 'hd-part__title';
+      title.textContent = `Part ${i + 1} · ${part.label}${part.drums ? ' (drums)' : ''}`;
+      const sub = document.createElement('span');
+      sub.className = 'pp-row__sub';
+      sub.textContent = `${part.count} notes, ${noteName(part.min, piece.preferFlats)} to ${noteName(part.max, piece.preferFlats)}`;
+      label.append(title, sub);
+      const seg = document.createElement('div');
+      seg.className = 'pp-seg pp-seg--ink hd-seg';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', `Hand for part ${i + 1}`);
+      const buttons = CHOICES.map(([value, text, dot]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pp-seg__opt';
+        b.innerHTML = (dot ? `<span class="pp-hand pp-hand--${dot}"></span>` : '') + text;
+        if (value === SPLIT) b.title = 'Split by pitch: see the key below';
+        b.addEventListener('click', () => {
+          map[part.id] = value;
+          for (const x of buttons) x.setAttribute('aria-pressed', String(x === b));
+          renderSplit();
+        });
+        b.setAttribute('aria-pressed', String(map[part.id] === value));
+        return b;
+      });
+      seg.append(...buttons);
+      row.append(label, seg);
+      return row;
+    }));
   }
 
   function open() {
     const piece = app.piece;
     if (!piece) return;
-    const body = $('partsBody');
-    body.innerHTML = '';
-    for (const part of piece.parts) {
-      const tr = document.createElement('tr');
-      const sel = document.createElement('select');
-      sel.dataset.part = part.id;
-      for (const [v, label] of Object.entries(HAND_LABELS)) sel.append(new Option(label, v));
-      sel.value = piece.handMap[part.id];
-      sel.addEventListener('change', updateSplitRow);
-      tr.innerHTML = `<td></td><td>${part.count}</td><td>${noteName(part.min, piece.preferFlats)}–${noteName(part.max, piece.preferFlats)}</td><td></td>`;
-      tr.cells[0].textContent = part.label + (part.drums ? ' (drums)' : '');
-      tr.cells[3].append(sel);
-      body.append(tr);
-    }
-    const split = $('splitSelect');
-    split.innerHTML = '';
-    for (let p = 36; p <= 84; p++) split.append(new Option(noteName(p, piece.preferFlats) + (p === 60 ? ' (middle C)' : ''), p));
-    split.value = piece.splitPitch;
-    $('importedRow').hidden = app.entry.source !== 'imported';
-    updateSplitRow();
-    $('partsDialog').showModal();
+    map = { ...piece.handMap };
+    split = piece.splitPitch;
+    renderParts();
+    renderSplit();
+    $('forgetBtn').hidden = app.entry.source !== 'imported';
+    if (!$('partsDialog').open) $('partsDialog').showModal();
   }
 
   $('partsBtn').addEventListener('click', open);
+  $('splitDown').addEventListener('click', () => ((split = Math.max(36, split - 1)), renderSplit()));
+  $('splitUp').addEventListener('click', () => ((split = Math.min(84, split + 1)), renderSplit()));
 
   $('partsApply').addEventListener('click', () => {
-    const map = {};
-    for (const s of $('partsBody').querySelectorAll('select')) map[s.dataset.part] = s.value;
     $('partsDialog').close();
-    app.applyHands(map, Number($('splitSelect').value));
+    const piece = app.piece;
+    const changed = !piece || split !== piece.splitPitch || Object.keys(map).some((k) => map[k] !== piece.handMap[k]);
+    if (changed) app.applyHands({ ...map }, split); // reloading the piece would start the bars again
   });
 
   $('forgetBtn').addEventListener('click', () => {

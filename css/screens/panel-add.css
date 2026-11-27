@@ -1,2 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/panel-add.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* Add a piece (js/ui/panel-add.js): the panel and the hint when a file is dragged over the page. */
+.ad-drop { min-height: 248px; box-sizing: border-box; padding: var(--space-5); border: 2px dashed var(--line-strong); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: var(--ink); }
+.ad-drop--over { border-color: var(--sky); background: var(--sky-wash); }
+.ad-drop__title { margin: 0; font: 600 19px/26px var(--font-sans); }
+.ad-drop__or { margin: 0; font: 400 15px/1 var(--font-sans); color: var(--graphite); }
+.ad-own { padding: var(--space-4) 18px; }
+.ad-own__title { margin: 0; font: 600 16px/24px var(--font-sans); }
+.ad-own__text { margin: 4px 0 0; font: 400 15px/22px var(--font-sans); color: var(--ink-2); }

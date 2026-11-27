@@ -43,8 +43,6 @@ function markup(app) {
         <p id="pieceSource" class="pr-sub"></p>
       </div>
       <div class="pr-head__end">
-        <div class="slot" id="slot-add"></div>
-        <div class="slot" id="slot-hands"></div>
         <button id="pdfBtn" type="button" class="pp-btn pp-btn--outline" title="Open the original sheet music (PDF) at the page of this bar" hidden>${icon('open')}PDF</button>
         <div class="pp-seg" role="group" aria-label="What to show">
           <button id="viewSheet" type="button" class="pp-seg__opt" aria-pressed="true">Sheet music</button>
@@ -103,7 +101,6 @@ function markup(app) {
     <canvas id="keyboard" title="Click the keys to try it without a piano"></canvas>
   </footer>
 
-  <div class="slot" id="slot-drop"></div>
   <div id="message" class="message" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>`;
 }

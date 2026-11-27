@@ -38,6 +38,7 @@ const DEFAULTS = {
   metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null, sheet: true,
   listenWhat: 'phrase', listenMine: false, echo: false, background: false, look: 'auto',
 };
+const firstRun = store.get('pp.settings', null) == null; // nothing saved yet: start on Connect your piano
 const settings = { ...DEFAULTS, ...store.get('pp.settings', {}) };
 const saveSettings = () => store.set('pp.settings', settings);
 applyLook(settings.look);
@@ -1322,7 +1323,9 @@ function linkOptions() {
 async function start() {
   const link = linkOptions();
   Object.assign(settings, link.settings);
-  shell.show('practice');
+  // a link that sets up practice opens Practice; otherwise Home (Connect your piano the first time)
+  const practiceLink = !!(link.piece || link.from || link.to || link.pedal || Object.keys(link.settings).length);
+  shell.show(practiceLink ? 'practice' : firstRun && !link.nomidi ? 'connect' : 'home');
   resize();
   sound.setVolume(settings.volume / 100);
   syncControls();
@@ -1342,12 +1345,13 @@ async function start() {
   if (wanted && link.pedal) store.set('pp.piece.' + wanted.id, { ...store.get('pp.piece.' + wanted.id, {}), pedal: link.pedal });
   const first = wanted || library.find((p) => p.id === settings.piece) || library[0];
   if (first) await openEntry(first);
-  else showMessage('No pieces yet', 'Put .mid files in the my-pieces/ folder, or click Open MIDI…');
+  else showMessage('No pieces yet', 'Add a piece: open a MIDI file, or put .mid files in the my-pieces/ folder.');
   requestAnimationFrame(frame);
   // ?open=settings | guide | news | help | home | connect
   if (link.open === 'settings') shell.open('settings');
   else if (link.open === 'guide' || link.open === 'news') shell.open('guide', link.open);
   else if (link.open === 'help') shell.open('help');
+  else if (link.open === 'practice') shell.show('practice');
   else if (link.open === 'home' || link.open === 'connect') shell.show(link.open);
 }
 

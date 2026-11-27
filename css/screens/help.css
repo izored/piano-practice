@@ -1,2 +1,27 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/help.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
+/* It's not showing up (js/ui/help.js). Tokens only; pp- components from css/components.css. */
+.hp-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-6); box-sizing: border-box; padding: var(--space-7) max(var(--space-6), calc((100% - 1160px) / 2 + var(--space-6))) var(--space-8); }
+.hp-title { margin: 0; font: var(--type-large-title); letter-spacing: var(--type-large-title-tracking); }
+.hp-lead { margin: 8px 0 0; font: 400 19px/28px var(--font-sans); color: var(--graphite); }
+.hp-status { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--sky-wash); font: var(--type-body); white-space: pre-line; }
+.hp-status:empty { display: none; }
+.hp-cols { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
+.hp-list { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden; }
+.hp-step { display: flex; gap: var(--space-4); padding: 18px 22px; border-bottom: 1px solid var(--mist); }
+.hp-step:last-child { border-bottom: 0; }
+.hp-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: flex; align-items: center; justify-content: center; font: 700 14px/1 var(--font-sans); }
+.hp-step__title { display: block; font: 600 18px/26px var(--font-sans); }
+.hp-step__sub { display: block; font: 400 16px/24px var(--font-sans); color: var(--graphite); }
+.hp-more { padding: var(--space-3) var(--space-5); border-radius: var(--radius-lg); background: var(--surface); font: 400 16px/24px var(--font-sans); }
+.hp-more summary { min-height: var(--touch); display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.hp-more ul { margin: 0 0 var(--space-2); padding-left: 20px; color: var(--ink-2); }
+.hp-more li { margin-bottom: var(--space-2); }
+.hp-side { flex: 1 1 320px; display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-box { padding: var(--space-5); border-radius: var(--radius-xl); background: var(--surface); }
+.hp-box__title { margin: 0 0 10px; font: 600 17px/24px var(--font-sans); }
+.hp-dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font: 400 16px/24px var(--font-sans); }
+.hp-dl dt { color: var(--graphite); }
+.hp-dl dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.hp-log { min-height: 92px; max-height: 220px; overflow-y: auto; margin: 0; box-sizing: border-box; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed var(--line-strong); background: var(--paper); font: 400 15px/22px var(--font-sans); color: var(--ink-2); white-space: pre-wrap; }
+.hp-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }

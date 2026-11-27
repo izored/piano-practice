@@ -1,4 +1,39 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Styles of js/ui/connect.js. Loaded after css/app.css; use the tokens (css/tokens.css) and pp- components. */
-.connect-screen { max-width: 640px; margin: 0 auto; padding: 64px 24px; }
-.connect-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Connect your piano (js/ui/connect.js). Tokens only; pp- components from css/components.css. */
+.cn-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 28px; box-sizing: border-box; padding: var(--space-3) max(var(--space-6), calc((100% - 680px) / 2 + var(--space-6))) var(--space-7); }
+.cn-art { width: 100%; max-width: 440px; height: auto; flex: none; }
+.cn-art .cn-line { fill: var(--paper); stroke: var(--ink); }
+.cn-art .cn-stroke { fill: none; stroke: var(--ink); }
+.cn-art .cn-fill { fill: var(--ink); }
+.cn-art .cn-quiet { fill: var(--line); }
+.cn-art .cn-screen { fill: var(--surface); }
+.cn-art .cn-sky { fill: var(--sky); }
+.cn-art .cn-cable { fill: none; stroke: var(--sky); }
+.cn-intro { text-align: center; }
+.cn-title { margin: 0; font: 700 44px/1.1 var(--font-sans); letter-spacing: -0.03em; }
+.cn-lead { margin: 12px 0 0; font: 400 19px/1.45 var(--font-sans); color: var(--graphite); }
+.cn-steps { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden; }
+.cn-step { display: flex; gap: 18px; align-items: flex-start; padding: 20px 24px; border-bottom: 1px solid var(--mist); }
+.cn-step:last-child { border-bottom: 0; }
+.cn-step--now { background: var(--sky-wash); }
+.cn-num { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: flex; align-items: center; justify-content: center; font: 700 17px/1 var(--font-sans); }
+.cn-step--now .cn-num { background: var(--sky); color: #1d1d1f; }
+.cn-step__title { margin: 6px 0 0; font: 600 19px/26px var(--font-sans); }
+.cn-step__sub { margin: 4px 0 0; font: 400 16px/1.45 var(--font-sans); color: var(--graphite); }
+.cn-step__sub strong { color: var(--ink); font-weight: 600; }
+.cn-status { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 10px; font: 500 16px/1.4 var(--font-sans); color: var(--sky-deep); }
+.cn-status--off { color: var(--ink-2); }
+.cn-status--ok { color: var(--ink); font-weight: 600; }
+.cn-dots { display: inline-flex; gap: 4px; }
+.cn-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--sky); }
+.cn-dots span:nth-child(2) { opacity: 0.6; }
+.cn-dots span:nth-child(3) { opacity: 0.3; }
+.cn-status--looking .cn-dots span { animation: pp-pulse 1.2s ease-in-out infinite; }
+.cn-status--looking .cn-dots span:nth-child(2) { animation-delay: 0.2s; }
+.cn-status--looking .cn-dots span:nth-child(3) { animation-delay: 0.4s; }
+.cn-status--off .cn-dots span { background: var(--graphite); }
+.cn-status--ok .cn-dots { display: none; }
+@media (prefers-reduced-motion: reduce) { .cn-status--looking .cn-dots span { animation: none; } }
+.cn-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.cn-foot { margin: 0; font: 400 14px/1.4 var(--font-sans); color: var(--graphite); text-align: center; }
+@media (max-width: 600px) { .cn-title { font-size: 34px; } }
