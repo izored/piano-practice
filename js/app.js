@@ -604,7 +604,8 @@ function setPedalMode(mode) {
   savePieceCfg();
   refreshPedal();
   accomp.setPedal(accompPedal());
-  if (engine && !listen) accomp.seek(engine.clock);
+  // a menu change never presses the pedal by itself: it goes down when the music moves on
+  if (engine) accomp.seek(engine.clock, { quiet: true });
   if (listen) {
     listen.player.setPedal(pedalEventsIn(pedalInfo.events, listen.engine.rangeStart, listen.engine.rangeEnd));
     listen.player.seek(listen.engine.clock);
@@ -616,7 +617,8 @@ function updateAccompaniment(now) {
   needAudio();
   let limit;
   // at the end of the range (loop off) play up to the end, so the pedal comes up there
-  if (engine.done) limit = Math.max(accomp.lastLimit, engine.rangeEnd);
+  // (not when your hand has nothing to play here: then there is nothing to accompany)
+  if (engine.done) limit = engine.steps && !engine.steps.length ? accomp.lastLimit : Math.max(accomp.lastLimit, engine.rangeEnd);
   else if (isPlay()) limit = engine.paused ? accomp.lastLimit : engine.clock;
   else limit = engine.waiting ? engine.step.tick - 1 : engine.clock; // wait mode: hold the other hand until you play
   accomp.update(limit, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
@@ -631,7 +633,8 @@ function setAccomp(on) {
   }
   accomp.setNotes(on ? accompNotes() : []);
   accomp.setPedal(accompPedal());
-  if (engine) accomp.seek(engine.clock);
+  // not while paused or during Listen (which has its own pedal): when the music moves on
+  if (engine) accomp.seek(engine.clock, { quiet: true });
   syncControls();
 }
 

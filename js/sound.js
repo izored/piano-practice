@@ -132,7 +132,8 @@ export class MidiOut {
   cc(controller, value) {
     const v = Math.max(0, Math.min(127, Math.round(value)));
     if (this.send([0xb0 | this.channel, controller & 127, v])) {
-      if (v >= 64) this.pedals.set(controller, v);
+      // remember any pedal not fully up (a half pedal too), so a stop lifts it
+      if (v > 0) this.pedals.set(controller, v);
       else this.pedals.delete(controller);
     }
   }
@@ -190,7 +191,7 @@ export class Sound {
     this.sentAt = new Map(); // pitch -> time sent to the piano (to ignore the piano echoing it back)
     this.sustain = false;
     this.sustained = new Set();
-    this.ccSentAt = new Map(); // controller -> { t, v } of the last pedal change sent to the piano
+    this.ccSentAt = new Map(); // controller -> [{ t, v }]: the pedal changes just sent to the piano
   }
 
   /** port: a Web MIDI output, or null for the speakers. */
@@ -235,7 +236,7 @@ export class Sound {
   cc(controller, value) {
     if (this.midiOut) {
       this.midiOut.cc(controller, value);
-      this.ccSentAt.set(controller, { t: performance.now(), v: Math.round(value) });
+      this.noteSent(controller, Math.round(value), performance.now());
     } else if (controller === 64) {
       this.pedal(value >= 64);
     }
@@ -243,8 +244,15 @@ export class Sound {
 
   /** The piano sending back a pedal change we just sent it (MIDI thru): not your foot. */
   isCcEcho(controller, value, now = performance.now()) {
-    const s = this.ccSentAt.get(controller);
-    return !!s && now - s.t < 40 && s.v === value;
+    const sent = this.ccSentAt.get(controller) || [];
+    return sent.some((s) => now - s.t < 40 && s.v === value);
+  }
+
+  /** Remember a pedal change we sent (a few, as a lift and a press can go out within milliseconds). */
+  noteSent(controller, v, t) {
+    const sent = (this.ccSentAt.get(controller) || []).filter((s) => t - s.t < 200);
+    sent.push({ t, v });
+    this.ccSentAt.set(controller, sent);
   }
 
   /** Sustain pedal (when playing back a recording). */
@@ -265,7 +273,7 @@ export class Sound {
     this.sustained.clear();
     if (this.midiOut) {
       const now = performance.now();
-      for (const c of this.midiOut.allOff(reset)) this.ccSentAt.set(c, { t: now, v: 0 }); // so its echo is not your foot
+      for (const c of this.midiOut.allOff(reset)) this.noteSent(c, 0, now); // so its echo is not your foot
     }
     this.synth.allOff();
   }

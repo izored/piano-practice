@@ -121,3 +121,56 @@ test('the piano gets no "all notes off" on a plain stop; only a pedal the app pr
   sound.allOff(true);
   assert.deepEqual(sent, ['176 64 0', '176 123 0'], 'full reset only when asked');
 });
+
+test('a menu change while paused does not press the pedal; it goes down when the music moves on', () => {
+  const s = fakeSound();
+  s.cc = (c, v) => s.log.push(['cc', c, v]);
+  const pl = new NotePlayer(s);
+  const ev = [{ tick: 30, controller: 64, value: 127 }, { tick: 1900, controller: 64, value: 0 }];
+  pl.setNotes([note(0, 48)]);
+  pl.setPedal(ev);
+  const opts = { tempoMap, tempo: 1, maxLag: 120 };
+  pl.update(100, 0, opts);
+  pl.stop(); // paused
+  s.log.length = 0;
+  pl.setPedal(ev);
+  pl.seek(100, { quiet: true });
+  pl.update(100, 10, opts);
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [], 'nothing while paused');
+  assert.equal(pl.sustained, false);
+  pl.update(130, 20, opts);
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 127]]);
+});
+
+test('new pedal events mid-piece carry on from there instead of replaying every change', () => {
+  const s = fakeSound();
+  s.cc = (c, v) => s.log.push(['cc', c, v]);
+  const pl = new NotePlayer(s);
+  const many = [];
+  for (let i = 0; i < 10; i++) many.push({ tick: i * 100 + 5, controller: 64, value: 127 }, { tick: i * 100 + 95, controller: 64, value: 0 });
+  pl.setNotes([{ pitch: 48, startTick: 0, endTick: 2000, velocity: 80, hand: 'L' }]);
+  pl.setPedal(many);
+  const opts = { tempoMap, tempo: 1, maxLag: 120 };
+  pl.update(950, 0, opts);
+  pl.stop();
+  pl.setPedal(many);
+  s.log.length = 0;
+  pl.update(960, 20, opts);
+  assert.deepEqual(s.log.filter((e) => e[0] === 'cc'), [['cc', 64, 127]], 'only the pedal in force at 960');
+});
+
+test('a half pedal is lifted on stop, and echoes of a quick lift-and-press are both recognised', async () => {
+  const { Sound } = await import('../js/sound.js');
+  const sent = [];
+  const sound = new Sound();
+  sound.setTarget({ send: (b) => sent.push(b.join(' ')) });
+  sent.length = 0;
+  sound.cc(64, 127);
+  sound.cc(64, 50);
+  sound.allOff();
+  assert.deepEqual(sent, ['176 64 127', '176 64 50', '176 64 0']);
+  const t = performance.now();
+  sound.cc(64, 0);
+  sound.cc(64, 127);
+  assert.ok(sound.isCcEcho(64, 0, t + 5) && sound.isCcEcho(64, 127, t + 5));
+});

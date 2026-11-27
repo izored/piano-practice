@@ -62,8 +62,11 @@ export function autoPedal(piece) {
     b.tick = Math.min(b.tick, n.startTick);
     b.low = Math.min(b.low, n.pitch);
     b.pcs.add(n.pitch % 12);
-    const together = sorted.filter((m) => Math.abs(m.startTick - n.startTick) <= gap && m.pitch !== n.pitch);
-    if (together.length) b.chord.add(n.pitch % 12);
+    // struck together with another key? (neighbours only: the notes are sorted by time)
+    let together = false;
+    for (let j = i - 1; j >= 0 && !together && n.startTick - sorted[j].startTick <= gap; j--) together = sorted[j].pitch !== n.pitch;
+    for (let j = i + 1; j < sorted.length && !together && sorted[j].startTick - n.startTick <= gap; j++) together = sorted[j].pitch !== n.pitch;
+    if (together) b.chord.add(n.pitch % 12);
   }
   const mostlyNew = (pcs, ref) => {
     let known = 0;
@@ -92,12 +95,14 @@ export function autoPedal(piece) {
 
   const delay = Math.max(1, Math.round(ppq / 16));
   const out = [];
+  let first = 0;
   for (let i = 0; i < changes.length; i++) {
     const at = changes[i];
     const next = i + 1 < changes.length ? changes[i + 1] : Infinity;
     // the pedal holds while the left hand sounds (notes started since this change)
+    while (first < sorted.length && sorted[first].startTick < at) first++;
     let soundEnd = at;
-    for (const n of src) if (n.startTick >= at && n.startTick < next) soundEnd = Math.max(soundEnd, n.endTick);
+    for (let j = first; j < sorted.length && sorted[j].startTick < next; j++) soundEnd = Math.max(soundEnd, sorted[j].endTick);
     const down = at + delay;
     const up = Math.min(next, soundEnd + delay);
     if (up > down + delay) out.push({ down, up });

@@ -25,12 +25,19 @@ export class NotePlayer {
   setPedal(events) {
     this.releasePedal();
     this.pedal = [...events].sort((a, b) => a.tick - b.tick || a.value - b.value);
-    this.pIdx = 0;
-    this.resync = false;
+    // carry on from where the music is, without replaying the changes already passed; the pedal
+    // in force there is pressed again when the music moves on
+    let p = 0;
+    while (p < this.pedal.length && this.pedal[p].tick <= this.lastLimit) p++;
+    this.pIdx = p;
+    this.resync = p > 0;
   }
 
-  /** Jump: forget what was playing and continue from this tick (the pedal is set as it is there). */
-  seek(tick) {
+  /**
+   * Jump: forget what was playing and continue from this tick (the pedal is set as it is there).
+   * quiet: the music is not moving (paused, or Listen is playing): press the pedal only once it goes on.
+   */
+  seek(tick, { quiet = false } = {}) {
     this.stop();
     let lo = 0, hi = this.notes.length;
     while (lo < hi) {
@@ -40,7 +47,6 @@ export class NotePlayer {
     }
     this.idx = lo;
     this.lastLimit = tick;
-    this.resync = false;
     // the pedal in force just before this tick
     const state = new Map();
     let p = 0;
@@ -49,6 +55,8 @@ export class NotePlayer {
       p++;
     }
     this.pIdx = p;
+    this.resync = quiet; // stop() set it; quiet leaves the press for when the music moves
+    if (quiet) return;
     for (const [controller, value] of state) if (value >= 64) this.sendPedal(controller, value);
   }
 

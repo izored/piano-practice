@@ -126,6 +126,7 @@ export class SheetView {
     let prevSig = null;
     const prevClef = { R: null, L: null };
     const lowNotes = []; // lower staff notes with their ticks, for the pedal line
+    const barStarts = []; // where each bar's notes begin, for the pedal line
     let lastLow = null;
 
     model.bars.forEach((bar, i) => {
@@ -195,7 +196,8 @@ export class SheetView {
               ties.push(new VF.StaveTie({ first_note: notes[notes.length - 1], last_note: note, first_indices: indices, last_indices: indices }));
             }
             notes.push(note);
-            if (hand === 'L') lowNotes.push({ note, tick: p.tick ?? ev.startTick });
+            // (a whole-bar rest sits in the middle of the bar: the bar start stands for it)
+            if (hand === 'L' && !ev.wholeBar) lowNotes.push({ note, tick: p.tick ?? ev.startTick });
             lastNote[hand] = ev.rest ? null : { note, tie: !!p.tieToNext };
             // held into the next line: a tie to the edge
             if (i === n - 1 && e === events.length - 1 && k === ev.pieces.length - 1 && !ev.rest && p.tieToNext) {
@@ -212,6 +214,7 @@ export class SheetView {
       const startX = Math.max(up.getNoteStartX(), low.getNoteStartX());
       up.setNoteStartX(startX);
       low.setNoteStartX(startX);
+      barStarts.push({ tick: bar.startTick, x: startX });
       const formatter = new VF.Formatter();
       for (const [v] of voices) formatter.joinVoices([v]);
       formatter.format(voices.map(([v]) => v), Math.max(40, up.getNoteEndX() - startX - 14));
@@ -220,9 +223,9 @@ export class SheetView {
       for (const t of ties) t.setContext(ctx).draw();
       x += w;
     });
-    if (pedal && pedal.intervals.length && lowNotes.length) {
+    if (pedal && pedal.intervals.length && barStarts.length) {
       try {
-        this.drawPedal(g, piece, lowNotes, pedal, lastLow, x, model.bars[n - 1]);
+        this.drawPedal(g, piece, lowNotes, barStarts, pedal, lastLow, x, model.bars[n - 1]);
       } catch {
         // a pedal mark that cannot be placed is left out rather than breaking the sheet
       }
@@ -233,18 +236,19 @@ export class SheetView {
    * "Ped." and a line under the lower staff: a notch where the pedal changes, a hook where it
    * comes up; a pedal still down at the end of the line runs to the edge. A suggested pedal is grey.
    */
-  drawPedal(g, piece, lowNotes, pedal, lowStave, endX, lastBar) {
-    const unit = piece.ppq / 8;
-    const delay = Math.max(1, Math.round(piece.ppq / 16));
-    const notes = lowNotes.map((n) => ({ tick: n.tick, x: n.note.getAbsoluteX() })).sort((a, b) => a.tick - b.tick);
-    const lineStart = notes[0].x - 12;
+  drawPedal(g, piece, lowNotes, barStarts, pedal, lowStave, endX, lastBar) {
+    const unit = piece.ppq / 8; // a 32nd note
+    const delay = Math.max(1, Math.round(piece.ppq / 16)); // the suggested pedal presses this late
+    const CHANGE = piece.ppq / 4; // a lift and a press this close together are one change (a notch)
+    // where things are on this line: bar starts and the lower staff's notes
+    const pts = [...barStarts, ...lowNotes.map((n) => ({ tick: n.tick, x: n.note.getAbsoluteX() }))].sort(
+      (a, b) => a.tick - b.tick || b.x - a.x,
+    );
+    const t0 = barStarts[0].tick;
+    const last = piece.bars[lastBar.number - 1];
+    const t1 = lastBar.startTick + (last.endTick - last.startTick);
+    const lineStart = barStarts[0].x - 8;
     const lineEnd = endX - 4;
-    const sysStart = notes[0].tick;
-    const sysEnd = lastBar.startTick + (piece.bars[lastBar.number - 1].endTick - piece.bars[lastBar.number - 1].startTick);
-    const xAt = (t) => {
-      const n = notes.find((m) => m.tick >= t - unit / 2);
-      return n ? n.x : null;
-    };
     const y = lowStave.getYForBottomText((pedal.line || 0) + 3);
     const color = pedal.suggested ? '#8a8f98' : INK;
     g.save();
@@ -252,22 +256,33 @@ export class SheetView {
     g.fillStyle = color;
     g.lineWidth = 1.2;
     g.font = 'italic 700 14px Georgia, "Times New Roman", serif';
-    const textW = g.measureText ? g.measureText('Ped.').width || 30 : 30;
+    const textW = (g.measureText && g.measureText('Ped.').width) || 30;
+    const xAt = (t) => {
+      const p = pts.find((m) => m.tick >= t - unit / 2);
+      return p ? p.x : lineEnd;
+    };
     const ivs = pedal.intervals;
+    const isChange = (a, b) => !!a && !!b && b.down >= a.up && b.down - a.up <= CHANGE;
     for (let i = 0; i < ivs.length; i++) {
       const iv = ivs[i];
-      if (iv.up <= sysStart || iv.down - delay >= sysEnd) continue; // on another line
-      const fromChange = i > 0 && ivs[i - 1].up === iv.down - delay;
-      const toChange = i + 1 < ivs.length && ivs[i + 1].down - delay === iv.up && ivs[i + 1].down < sysEnd;
-      const atStart = iv.down - delay <= sysStart;
-      const continued = iv.down - delay < sysStart - unit / 2; // pressed on an earlier line
-      const x0 = atStart ? lineStart : xAt(iv.down - delay);
-      if (x0 == null) continue;
-      const x1 = iv.up >= sysEnd ? lineEnd : Math.min(lineEnd, xAt(iv.up) ?? lineEnd);
+      const prev = ivs[i - 1];
+      const next = ivs[i + 1];
+      // a press in the last 32nd of a line belongs to the next line
+      if (iv.up <= t0 || iv.down >= t1 - unit) continue;
+      const fromChange = isChange(prev, iv) && prev.up > t0; // the notch is on this line
+      const toChange = isChange(iv, next) && next.down < t1 - unit;
+      let x0;
+      let label = false;
+      if (iv.down < t0 - unit) x0 = lineStart; // carried over from the line before: in from the edge
+      else if (fromChange) x0 = xAt(prev.up) + 5; // goes on from the notch
+      else {
+        // a fresh press: "Ped." (at the start of the line when it is pressed there)
+        x0 = iv.down - t0 <= unit ? lineStart : Math.min(xAt(iv.down - delay), lineEnd - textW - 8);
+        label = true;
+      }
+      const x1 = iv.up >= t1 ? lineEnd : Math.max(x0, Math.min(lineEnd, xAt(iv.up)));
       let from = x0;
-      // "Ped." at a fresh press, including one at the start of a line; a pedal carried over from
-      // the line before just runs in from the edge
-      if (atStart ? !continued : !fromChange) {
+      if (label) {
         g.fillText('Ped.', x0 - 4, y + 4);
         from = x0 + textW;
       }
@@ -282,7 +297,7 @@ export class SheetView {
         g.moveTo(x1 - 5, y);
         g.lineTo(x1, y - 8);
         g.lineTo(x1 + 5, y);
-      } else if (iv.up < sysEnd) {
+      } else if (iv.up < t1) {
         g.moveTo(x1, y);
         g.lineTo(x1, y - 8);
       }
