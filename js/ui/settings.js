@@ -73,7 +73,6 @@ function markup() {
         <div class="pp-group">
           ${sw('strictChk', 'A wrong key stops the chord', 'A wrong key you are still holding keeps the chord from counting')}
           ${sw('setMetroChk', 'Click on every beat', 'In Play in time; the first beat of each bar is louder')}
-          ${sw('setEchoChk', 'Play it for me before each round', 'The app plays the bars, then it is your turn')}
           ${sw('setMineChk', 'Listen to only my hand', 'Listen first plays just the hand you practise')}
         </div>
       </section>
@@ -233,7 +232,6 @@ function mount(app) {
   const SWITCHES = {
     strictChk: 'strict',
     setMetroChk: 'metronome',
-    setEchoChk: 'echo',
     setMineChk: 'listenMine',
     namesChk: 'names',
     fitChk: 'fit',

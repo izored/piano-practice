@@ -32,7 +32,7 @@ Learning goes faster in small steps: hear it, play one hand slowly, add the othe
 7. **Fix the weak bars.** The bar strip shows where you slip (darker grey = more); *Practise next* in *Bars* suggests what to repeat.
 8. **Record yourself** (*Record*), then listen back (*Play it back*). You hear things you miss while playing.
 
-Tip: turn on **Play it for me before each round** (in *Listen first*) for call and response: the app plays the bars, then it is your turn, again and again.
+Tip: turn on **Hear it first** in the dock in Play in time (or *Play it for me before each round* in *Listen first*) for call and response: the app plays the bars, then it is your turn, again and again.
 
 ## The screen
 

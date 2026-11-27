@@ -78,6 +78,7 @@ function markup(app) {
       <button id="backBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Back one note" title="Back one note (←)">${icon('back-note')}</button>
       <button id="playBtn" type="button" class="pp-play" aria-label="Start" title="Start or pause (Space)">${icon('play')}</button>
       <button id="skipBtn" type="button" class="pp-icon-btn pp-icon-btn--ghost" aria-label="Skip this note" title="Skip this note (→)">${icon('skip-note')}</button>
+      <button id="echoToggle" type="button" class="pp-btn pr-echo" aria-pressed="false" title="Play it for me before each round: the app plays the bars, then it is your turn" hidden>${icon('listen')}Hear it first</button>
       <span class="pp-dock__sep" aria-hidden="true"></span>
       <div class="pp-stepper" role="group" aria-label="Speed">
         <button id="slowerBtn" type="button" class="pp-icon-btn" aria-label="Slower" title="Slower ([)">${icon('slower')}</button>
@@ -161,6 +162,7 @@ function mount(app, shell) {
   $('restartBtn').addEventListener('click', () => app.restart());
   $('backBtn').addEventListener('click', () => app.back());
   $('skipBtn').addEventListener('click', () => app.skip());
+  $('echoToggle').addEventListener('click', () => app.setSetting('echo', !settings.echo));
   $('viewSheet').addEventListener('click', () => app.setSetting('sheet', true));
   $('viewNotes').addEventListener('click', () => app.setSetting('sheet', false));
 
@@ -197,6 +199,8 @@ function mount(app, shell) {
     playIcon = want;
     $('backBtn').hidden = play;
     $('skipBtn').hidden = play;
+    $('echoToggle').hidden = !play; // Play in time: hear the bars before each round, right here
+    $('echoToggle').setAttribute('aria-pressed', String(!!settings.echo));
 
     if (piece) {
       const { from, to } = app.range();

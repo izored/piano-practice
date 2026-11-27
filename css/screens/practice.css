@@ -62,6 +62,7 @@
 .pr-dockrow { flex: none; display: flex; justify-content: center; padding: var(--space-1) var(--space-4) var(--space-4); }
 .pp-dock .pp-seg--ink .pp-seg__opt { padding: 0 16px; }
 .pp-dock button:disabled { opacity: 0.4; cursor: default; }
+.pr-echo[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 
 /* falling notes and the keyboard (the canvases draw in the token colours, see js/ui/practice.js) */
 .pr-stage { position: relative; flex: 1 1 auto; min-height: 120px; }
