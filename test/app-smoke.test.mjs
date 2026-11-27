@@ -234,6 +234,14 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(3);
   assert.match(byId('nextNotes').innerHTML, /Listening paused at bar \d/);
   assert.equal(byId('playBtn').getAttribute('aria-label'), 'Carry on listening');
+  // back and skip jump a paused Listen a bar
+  const pausedAt = Number(/paused at bar (\d+)/.exec(byId('nextNotes').innerHTML)[1]);
+  key('ArrowRight');
+  frames(2);
+  assert.match(byId('nextNotes').innerHTML, new RegExp('paused at bar ' + (pausedAt + 1) + '\\b'), 'skip: the next bar');
+  key('ArrowLeft');
+  frames(2);
+  assert.match(byId('nextNotes').innerHTML, new RegExp('paused at bar ' + pausedAt + '\\b'), 'back: the bar before');
   key(']'); // a new speed while it waits
   key(' '); // and it carries on
   frames(3);

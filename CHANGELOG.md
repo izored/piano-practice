@@ -2,6 +2,12 @@
 
 All notable changes to Piano Practice are listed here.
 
+## [0.5.2] - 2026-11-27
+
+### Fixed
+
+- During a Listen, playing or paused, the back and skip buttons next to play (and the arrow keys) jump a bar back or forward. They did nothing before.
+
 ## [0.5.1] - 2026-11-27
 
 ### Fixed
@@ -96,6 +102,7 @@ All notable changes to Piano Practice are listed here.
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
+[0.5.2]: https://github.com/izored/piano-practice/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/izored/piano-practice/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/izored/piano-practice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/izored/piano-practice/compare/v0.3.0...v0.4.0

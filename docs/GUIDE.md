@@ -222,7 +222,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 | `W` / `P` | Learn / Play in time |
 | `1` `2` `3` | right hand / left hand / both |
 | `R` | restart the range |
-| `←` `→` | back one note / skip one note (Learn) |
+| `←` `→` | back one note / skip one note (Learn) · during Listen: a bar back / forward |
 | `L` | repeat the bars on / off |
 | `M` | click on every beat on / off |
 | `[` `]` (or `-` `+`) | tempo −5% / +5% |

@@ -146,7 +146,7 @@ const app = {
   togglePlay: () => togglePlay(),
   restart: () => restart(),
   back: () => back(),
-  skip: () => engine && !isPlay() && engine.skip(),
+  skip: () => (listen ? listenJump(1) : engine && !isPlay() && engine.skip()),
   toggleListen: () => (listen ? stopListen() : startListen()),
   startListen: (what, then) => startListen(what, then),
   stopListen: () => stopListen(),
@@ -1147,7 +1147,27 @@ function setTempo(pct) {
   syncControls();
 }
 
+/**
+ * During a Listen (playing or paused), back and skip jump it a bar: back to the start of this bar, or to the
+ * bar before when you are at its start; skip to the next bar. It stays inside the bars it plays.
+ */
+function listenJump(dir) {
+  const l = listen;
+  if (!l || !piece) return;
+  const bars = piece.bars;
+  const i = barIndexAt(bars, Math.max(0, l.engine.clock));
+  let target;
+  if (dir < 0) target = l.engine.clock - bars[i].startTick > bars[i].beatTicks / 2 ? bars[i].startTick : bars[Math.max(0, i - 1)].startTick;
+  else target = i + 1 < bars.length ? bars[i + 1].startTick : l.engine.rangeEnd;
+  target = clamp(target, l.engine.rangeStart, l.engine.rangeEnd - 1);
+  l.engine.clock = target;
+  l.engine.lastNow = null;
+  l.player.seek(target, { quiet: l.paused });
+  shell.call('barCursor', bars[barIndexAt(bars, target)].number);
+}
+
 function back() {
+  if (listen) return listenJump(-1);
   if (!engine || isPlay()) return;
   discardPass();
   engine.back();
