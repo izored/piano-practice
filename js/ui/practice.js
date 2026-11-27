@@ -156,7 +156,7 @@ function mount(app, shell) {
   const transport = () => {
     if (app.listen) app.listen.paused ? app.resumeListen() : app.pauseListen(); // H or Esc stops it
     else if (app.isPlay()) app.togglePlay();
-    else app.startListen();
+    else app.startListen('rest'); // Learn: play from here to the end of the bars you chose
   };
   $('playBtn').addEventListener('click', transport);
   $('restartBtn').addEventListener('click', () => app.restart());
@@ -191,9 +191,9 @@ function mount(app, shell) {
     const play = app.isPlay();
     const running = !!engine && play && !engine.paused;
     const listening = !!app.listen && !app.listen.paused;
-    const label = app.listen ? (listening ? 'Pause' : 'Carry on listening') : play ? (running ? 'Pause' : 'Start') : 'Play this phrase for me';
+    const label = app.listen ? (listening ? 'Pause' : 'Carry on listening') : play ? (running ? 'Pause' : 'Start') : 'Play from here';
     $('playBtn').setAttribute('aria-label', label);
-    $('playBtn').title = (play ? label : 'Hear this phrase, then play it') + ' (Space)';
+    $('playBtn').title = (play ? label : 'Play the bars you chose from here, then it is your turn') + ' (Space)';
     const want = running || listening ? 'pause' : 'play';
     if (want !== playIcon) $('playBtn').innerHTML = icon(want);
     playIcon = want;

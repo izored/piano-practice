@@ -158,7 +158,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key('3'); // both hands
   frames(60);
   assert.match(byId('progress').textContent, /Note 1 of/);
-  assert.equal(byId('playBtn').getAttribute('aria-label'), 'Play this phrase for me', 'the big button in Learn');
+  assert.equal(byId('playBtn').getAttribute('aria-label'), 'Play from here', 'the big button in Learn');
   const kb = byId('keyboard');
   kb.dispatch('pointerdown', { clientX: 600, clientY: 300, pointerId: 1 });
   frames(2);

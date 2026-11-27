@@ -70,7 +70,7 @@ The music runs in time. Press `Space` (or *Start*) to begin; one bar of clicks c
 
 ## Listen
 
-Press **Listen first** or `H` (in Learn `Space` also works) to hear:
+Press **Listen first** or `H` to hear (in Learn, the play button and `Space` play from the bar you are in to the end of the bars you chose):
 
 - *this phrase*: the bar you are in and the next one,
 - *the bars you chose*, or
@@ -216,7 +216,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 
 | Key | Action |
 |---|---|
-| `Space` | Play in time: start / pause · Learn: Listen · during Listen: pause / carry on |
+| `Space` | Play in time: start / pause · Learn: play from here to the end of the chosen bars · during Listen: pause / carry on |
 | `H` | Listen / stop |
 | `Esc` | stop Listen |
 | `W` / `P` | Learn / Play in time |

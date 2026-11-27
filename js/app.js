@@ -742,7 +742,8 @@ function setLoop(on) {
 /**
  * Play a passage through the chosen output (your piano or the speakers) and show it falling,
  * then return to practice exactly where you were.
- * what: 'phrase' (the current bar and the next), 'range' (the loop range) or 'piece'.
+ * what: 'phrase' (the current bar and the next), 'range' (the loop range), 'piece', or 'rest' (from the bar you are in
+ *       to the end of the bars you chose: what the play button does in Learn).
  * then: 'start' = start the play-along pass afterwards (hear-it-first flow).
  */
 function startListen(what = settings.listenWhat, then = null) {
@@ -757,6 +758,7 @@ function startListen(what = settings.listenWhat, then = null) {
   let from, to;
   if (what === 'range') [from, to] = [engine.options.fromBar, engine.options.toBar];
   else if (what === 'piece') [from, to] = [1, n];
+  else if (what === 'rest') [from, to] = [here, engine.options.toBar];
   else [from, to] = [here, Math.min(n, here + 1)];
   const hands = settings.listenMine ? handsSet() : new Set([RIGHT, LEFT]);
   const le = new PlayAlongEngine(piece, { score: false });

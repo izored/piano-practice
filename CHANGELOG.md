@@ -2,6 +2,12 @@
 
 All notable changes to Piano Practice are listed here.
 
+## [0.5.1] - 2026-11-27
+
+### Fixed
+
+- In Learn, the play button and `Space` play from the bar you are in to the end of the bars you chose, then it is your turn again. They stopped after two bars, even with the whole piece chosen.
+
 ## [0.5.0] - 2026-11-27
 
 ### Added
@@ -90,6 +96,7 @@ All notable changes to Piano Practice are listed here.
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
+[0.5.1]: https://github.com/izored/piano-practice/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/izored/piano-practice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/izored/piano-practice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/izored/piano-practice/compare/v0.2.0...v0.3.0
