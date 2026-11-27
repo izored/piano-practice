@@ -457,7 +457,10 @@ function mount(app, shell) {
     barCursor,
     midiChanged: renderMidi,
     screenShown(name) {
-      if (name === 'practice') app.resize(); // the canvases had no size while another screen was showing
+      if (name === 'practice') return app.resize(); // the canvases had no size while another screen was showing
+      // leaving Practice: nothing keeps playing behind Home or Help (Space would not reach it there)
+      if (app.listen) app.stopListen();
+      if (app.isPlay() && app.engine && !app.engine.paused) app.togglePlay();
     },
     showMessage,
     hideMessage,

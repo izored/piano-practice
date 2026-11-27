@@ -46,6 +46,7 @@ button, select, input[type="number"] {
   min-height: 36px;
 }
 button { cursor: pointer; }
+.pp-icon-btn, .pp-play { padding: 0; } /* the generic button padding above must not shrink the round buttons */
 button:hover, select:hover { border-color: var(--line-strong); }
 :focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
 button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }

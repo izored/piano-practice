@@ -8,7 +8,7 @@
 .pr-home svg { width: 22px; height: 22px; }
 .pr-top__end { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .pr-chip { height: var(--touch); border: 0; cursor: pointer; }
-.pr-version { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--graphite); font: var(--type-caption); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pr-version { min-height: var(--touch); padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--graphite); font: var(--type-caption); font-variant-numeric: tabular-nums; cursor: pointer; }
 .pr-version.new { background: var(--sky); color: #1d1d1f; }
 
 /* the music column: title, sheet, what to play now, bar strip */
@@ -33,7 +33,7 @@
 .pr-dot--right { background: var(--hand-right); }
 .pr-dot--left { background: var(--hand-left); }
 .pr-progress { margin: 0; font: 500 15px/20px var(--font-sans); color: var(--graphite); font-variant-numeric: tabular-nums; }
-.pr-pedal { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--ink-2); font: 600 14px/1 var(--font-sans); cursor: pointer; }
+.pr-pedal { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--ink-2); font: 600 14px/1 var(--font-sans); cursor: pointer; }
 .pr-pedal__mark { width: 14px; height: 3px; border-radius: 2px; background: var(--pedal-written); }
 .pr-pedal[data-pedal="auto"] .pr-pedal__mark { background: var(--pedal-suggested); }
 .pr-pedal[data-pedal="off"] .pr-pedal__mark { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -43,7 +43,7 @@
 .pr-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
 .pr-strip__label { font: var(--type-label); }
 .pr-strip__range { font: 500 15px/20px var(--font-sans); color: var(--graphite); }
-.bar-strip { flex: 1 1 420px; display: flex; align-items: center; gap: var(--space-1); height: 24px; cursor: pointer; touch-action: none; user-select: none; }
+.bar-strip { flex: 1 1 420px; display: flex; align-items: center; gap: var(--space-1); height: var(--touch); cursor: pointer; touch-action: none; user-select: none; }
 .bar-strip .cell { flex: 1; min-width: 0; height: 8px; border-radius: 4px; }
 .bar-strip.dense { gap: 1px; }
 .bar-strip.dense .cell { border-radius: 1px; }
@@ -54,7 +54,9 @@
 .cell.s2 { background: var(--heat-3); }
 .cell.s3 { background: color-mix(in srgb, var(--heat-3), var(--heat-4)); }
 .cell.s4 { background: var(--heat-4); }
-.bar-strip .cell.inrange { background: var(--sky); }
+/* in the bars being repeated: sky, or a sky line under a bar with slips so the grey still shows */
+.bar-strip .cell.inrange { box-shadow: 0 6px 0 -2px var(--sky); }
+.bar-strip .cell.inrange.nodata, .bar-strip .cell.inrange.s0 { background: var(--sky); box-shadow: none; }
 .bar-strip .cell.now { outline: 2px solid var(--ink); outline-offset: 2px; }
 .bar-strip .cell.sel { background: var(--sky-deep); }
 

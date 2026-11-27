@@ -10,7 +10,7 @@ const BLACK_OFFSET = { 1: -0.09, 3: 0.09, 6: -0.11, 8: 0, 10: 0.11 };
 export const COLORS = {
   R: '#47b5ff', // right hand (sky)
   L: '#ffb020', // left hand (sun)
-  ok: '#0a6ebd', // a key played right (sky-deep)
+  ok: '#0a6ebd', // a key played right: the light sky-deep in both themes (the keys stay light)
   bad: '#d70015', // a wrong key while it is held
   held: '#d1d1d6', // a key you hold that is not in the music
   heldBlack: '#636366',
@@ -29,9 +29,11 @@ export const COLORS = {
   pedalWritten: '#1d1d1f',
   pedalSuggested: '#8e8e93',
   label: '#1d1d1f', // letters on a coloured key or note: always dark, in both themes
+  keyHint: '#6e6e73', // the C names on the keys, which stay light in both themes
+  flash: '#8e8e93', // a wrong key just let go
 };
 const TOKENS = {
-  R: 'hand-right', L: 'hand-left', ok: 'sky-deep', bad: 'signal-wrong', held: 'heat-2', heldBlack: 'heat-3', soft: 'graphite',
+  R: 'hand-right', L: 'hand-left', bad: 'signal-wrong', held: 'heat-2', heldBlack: 'heat-3', soft: 'graphite',
   paper: 'paper', surface: 'surface', mist: 'mist', line: 'line', lineStrong: 'line-strong', ink: 'ink', onInk: 'on-ink',
   keyWhite: 'key-white', keyBlack: 'key-black', keyLeft: 'key-left', keyLeftBlack: 'key-left-black',
   pedalWritten: 'pedal-written', pedalSuggested: 'pedal-suggested',
@@ -107,6 +109,7 @@ export class KeyLayout {
  * }
  */
 export function drawKeyboard(ctx, layout, w, h, state) {
+  if (w < 1 || h < 1) return; // hidden behind another screen
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = COLORS.lineStrong; // shows between the white keys
   ctx.fillRect(0, 0, w, h);
@@ -125,7 +128,7 @@ export function drawKeyboard(ctx, layout, w, h, state) {
     if (t === 'B') return null; // drawn split below
     if (state.held.has(p)) return black ? COLORS.heldBlack : COLORS.held;
     const f = state.flashes.get(p);
-    if (f && now - f < 450) return mix(base, COLORS.bad, 1 - (now - f) / 450);
+    if (f && now - f < 450) return mix(base, COLORS.flash, 1 - (now - f) / 450); // let go: grey, red is only while held
     const s = state.sounding && state.sounding.get(p);
     if (s) return mix(base, hand(s, black), 0.6);
     return base;
@@ -199,7 +202,7 @@ export function drawKeyboard(ctx, layout, w, h, state) {
       }
     } else if (p % 12 === 0 && !k.black) {
       ctx.font = `${p === 60 ? 700 : 500} ${fs * 0.8}px ${FONT}`;
-      ctx.fillStyle = p === 60 ? COLORS.label : COLORS.soft;
+      ctx.fillStyle = p === 60 ? COLORS.label : COLORS.keyHint;
       ctx.fillText(name, k.x + k.w / 2, top + kh - 10);
     }
   }

@@ -353,7 +353,7 @@ function makeEngine() {
     });
     engine.on('wrong', ({ pitch, tick }) => {
       flashes.set(pitch, performance.now());
-      addFeedback(pitch, '×', COLORS.bad);
+      addFeedback(pitch, '×', COLORS.soft); // the key itself is red while held; the mark that floats away is grey
       tracker.add(barIndexAt(piece.bars, Math.max(0, tick)) + 1, handNear(pitch, tick), 'wrong');
     });
     engine.on('pass', (s) => {

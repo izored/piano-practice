@@ -20,7 +20,7 @@ export function drawWaterfall(ctx, w, h, v) {
   const { piece, layout, clock, pxPerTick } = v;
   ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, w, h);
-  if (!piece || !layout.keys) return;
+  if (!piece || !layout.keys || w < 1 || h < 1) return; // hidden (sheet music view, another screen): nothing to draw
 
   const topTick = clock + h / pxPerTick;
   const y = (t) => h - (t - clock) * pxPerTick;
