@@ -12,12 +12,12 @@ and icon (see [Use it as an app](docs/GUIDE.md#use-it-as-an-app-optional)).
 
 ## What it does
 
-- **Wait mode**: the music waits at every note or chord until you play it. Chords count in any order; wrong keys are shown and never move on.
-- **Play-along**: the music runs in time after a count-in; each note is judged on time, early, late or missed, with a pass summary that tells you if you rush or drag.
-- **Listen**: hear the phrase, the loop or the whole piece (on your piano, with its own sound), then carry on where you were. *Hear before each pass* for call and response.
+- **Learn** (wait mode): the music waits at every note or chord until you play it. Chords count in any order; wrong keys are shown and never move on.
+- **Play in time** (play-along): the music runs in time after a count-in; each note is judged on time, early, late or missed, with a pass summary that tells you if you rush or drag.
+- **Listen first**: hear the phrase, the bars you chose or the whole piece (on your piano, with its own sound), then carry on where you were. *Play it for me before each round* for call and response.
 - **Hands**: right, left or both; *Other hand plays* while you practise one hand.
-- **Bars and tempo**: loop any bars, tempo 30-100%, metronome.
-- **Bar stats**: a strip shows where your mistakes are and suggests the weakest bars to loop next.
+- **Bars and speed**: repeat any bars, speed 30-100%, a click on every beat.
+- **Bar stats**: a strip shows where you slip and suggests the bars worth repeating next; Home shows them too.
 - **Sheet music** drawn from the piece, with the current bar highlighted, plus the original PDF if you have it.
 - **Sustain pedal**: as written in the file or suggested, played by Listen and shown on the sheet and in the falling notes.
 - **Record and export**: record yourself (pedals included), play the take back on the piano, save takes and bar ranges as `.mid` files for Studio Pro, MuseScore or the piano.
@@ -44,12 +44,12 @@ Port taken? In PowerShell: `$env:PORT=8766; npm start`.
 
 When you run the app yourself, put `.mid` files in the **`my-pieces/`** folder (git-ignored, so scores you don't
 own the rights to are never published) and reload the page. In the online version, or anywhere, click
-**Open MIDI…** (or drop a file): it is kept in your browser. *Hands…* sets which part is which hand.
+**Add a piece** on Home (or drop a file): it is kept in your browser. *Which hand is which* sets which part is which hand.
 With the local server, a PDF with the same name gets a *PDF* button. See [Your own pieces](docs/GUIDE.md#your-own-pieces).
 
 ## Piano not showing up?
 
-Click **Help** in the app: it shows what Chrome sees and the last messages from your piano. In short: use a USB
+Click the piano chip in the app (*It's not showing up*): it shows what the browser sees and the keys that get through. In short: use a USB
 cable that carries data (Bluetooth MIDI often does not appear in Chrome on Windows), in the piano's *USB to Host*
 port, allow MIDI in the site settings, close other programs using the piano (DAWs), then click **Retry**.
 More in the [Piano and MIDI FAQ](docs/GUIDE.md#piano-and-midi-faq).

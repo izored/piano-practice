@@ -8,12 +8,20 @@ All notable changes to Piano Practice are listed here. The format follows
 
 ### Added
 
-- Settings > Look: Light, Dark, or Like this computer (the default). The new look follows it as the screens are redesigned.
-- The Inter typeface ships with the app, so it works offline.
+- **A new look, "Music Stand":** a white page, black ink, sky blue for the right hand and "now", warm amber for the left hand, the Inter typeface, and big buttons. Every screen is redesigned; every feature, shortcut and link option works as before.
+- **Home:** continue where you left off, the bars worth a few minutes, your pieces and *Add a piece*. The app opens here; a link that sets up practice still opens Practice.
+- **Connect your piano**, the first time: three steps and a line that says when your piano is heard. **It's not showing up** is now a page of its own, with what the browser sees and the keys that get through.
+- Settings › Screen › **Look**: Light, Dark, or Like this computer (the default).
+- The pass summary in Play in time is a card with your score, your timing and a next step (a little faster, or slower).
+- A new app icon: three notes climbing, on sky blue.
 
 ### Changed
 
-- Under the hood, the interface is split into one module per screen and panel (`js/ui/`), ready for the redesign. Everything works as before.
+- The words are the ones a learner would use: *Learn* and *Play in time* (was Wait and Play-along), *Speed*, *Listen first*, *Which hand is which*, *Record yourself*, *Forget the slips in this piece*.
+- Practice shows five things: Hands, play, speed, the bars being repeated and Listen first. Choose bars, Listen first, Sound and pedal, and Record yourself open as panels. *Sheet music* or *Falling notes* is a switch by the title.
+- Strict, note names, bigger keys and bars ahead moved to Settings (Practice and Screen); the click on every beat is in Sound.
+- Keys pressed on Connect or It's not showing up, to try the piano, no longer count in the bar stats.
+- Under the hood, the interface is one module per screen and panel (`js/ui/`), on design tokens (`css/tokens.css`).
 
 ## [0.4.0] - 2026-11-27
 

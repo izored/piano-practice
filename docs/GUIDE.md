@@ -20,68 +20,69 @@ No piano at hand? Click the keys of the on-screen keyboard.
 
 Learning goes faster in small steps: hear it, play one hand slowly, add the other hand, then speed up.
 
-1. **Choose 2 to 4 bars** in *Bars* (or click a bar in the strip, drag to choose several). Keep *Loop* on.
-2. **Hear it first.** Press **♪ Listen** (or `H`). Set *Sound* to your piano and the piano plays it with its own sound,
+1. **Choose 2 to 4 bars** in *Bars* in the dock (or click a bar in the strip, drag to choose several). They repeat until you choose others.
+2. **Hear it first.** Press **Listen first** (or `H`). Set *Sound* to *My piano* and the piano plays it with its own sound,
    while the notes fall and the keys light up. When it ends you are back exactly where you were.
-3. **One hand, slowly, in wait mode.** Choose *Right*, tempo 50-60%. The music waits at every note until you play it.
-4. **Let the app play the other hand.** Tick *Other hand plays*: you play the right hand, the app plays the left.
+3. **One hand, slowly, in Learn.** Choose *Right*, speed 50-60%. The music waits at every note until you play it.
+4. **Let the app play the other hand.** Turn on *The other hand plays along* in *Sound*: you play the right hand, the app plays the left.
    Then swap.
-5. **Both hands, still in wait mode.**
-6. **Play-along.** Switch the mode to *Play-along* and press `Space`. After a bar of clicks the music runs in time.
+5. **Both hands, still in Learn.**
+6. **Play in time.** Switch the mode to *Play in time* and press `Space`. After a bar of clicks the music runs in time.
    Each note is judged *on time*, *early*, *late* or *missed*. When a pass is above 90%, raise the tempo by 5-10%.
-7. **Fix the weak bars.** The strip above the sheet shows where the mistakes are; *Practise next* suggests the loops.
-8. **Record yourself** (● Rec), then listen back (▶ Take). You hear things you miss while playing.
+7. **Fix the weak bars.** The bar strip shows where you slip (darker grey = more); *Practise next* in *Bars* suggests what to repeat.
+8. **Record yourself** (*Record*), then listen back (*Play it back*). You hear things you miss while playing.
 
-Tip: tick **Hear before each pass** for call and response: the app plays the loop, then it is your turn, again and again.
+Tip: turn on **Play it for me before each round** (in *Listen first*) for call and response: the app plays the bars, then it is your turn, again and again.
 
 ## The screen
 
 | Part | What it shows |
 |---|---|
-| Top bar | the piece, *Hands…* (which part is which hand), the MIDI connection and *Help* |
-| Controls | mode, hands, bars and loop, tempo, Listen, sound, record and export, view options |
-| Status line | the bar you are in and the next notes (wait mode), or your score (play-along) |
-| Bar strip | one cell per bar: brighter = more mistakes, outlined = not practised yet; the ring is the current bar |
-| Sheet | the music around the current bar, the bar highlighted, the notes to play now in colour |
+| Home | continue where you left off, the bars worth a few minutes, your pieces, *Add a piece*, *Which hand is which* |
+| Top bar | *Home*, *Learn* or *Play in time*, your piano (click it if it is not showing up), *Sound*, *Record*, *Settings* |
+| Title | the bar you are in, the piece, *Sheet music* or *Falling notes*, *Listen first*; below the music, what to play now (Learn) or your score (Play in time) |
+| Bar strip | one cell per bar: sky = the bars being repeated, darker grey = more slips; the outline is the current bar |
+| Dock | *Hands*, start again, play or pause, back and skip, *Speed*, and *Bars* to choose what to repeat |
+| Sheet | the music around the current bar, the bar on light blue, the notes to play now in blue |
 | Falling notes | notes come down towards the keys; bar numbers on the left; the other hand is faded |
 | Keyboard | the keys to play now, in the hand's colour |
 
 Colours: **blue** = right hand, **amber** = left hand, **green** = correct, **red** = wrong.
 
-## Wait mode
+## Learn
 
 The music flows at your tempo and stops at each note or chord until you play it.
 
 - A chord counts when **all its keys are down together**, in any order.
 - A repeated note must be **pressed again**; holding it from before does not count.
-- **Wrong keys** turn red and never move the music on. With *Strict* on, a wrong key you are still holding stops the chord from counting.
+- **Wrong keys** turn red and never move the music on. With *A wrong key stops the chord* on (Settings › Practice), a wrong key you are still holding stops the chord from counting.
 - When you practise one hand, keys of the **other hand** are never wrong, so you can play hands together if you like.
 - Playing ahead is fine: the music jumps to you. `←` goes back one note, `→` skips one.
 
-## Play-along
+## Play in time
 
 The music runs in time. Press `Space` (or *Start*) to begin; one bar of clicks counts you in.
 
 - Each note you should play is judged when you press its key: **on time**, **early** or **late** (the label shows by how many milliseconds), or **missed** if you don't play it. A key that matches no note is **wrong**.
 - The timing window grows at slow tempos, so slow practice is not judged harder than it should be.
 - After each pass you get a summary: the percentage (wrong keys count against it) and whether you tend to **rush** or **drag**.
-- *Metronome* (`M`) clicks on every beat; the first beat of the bar is accented.
+- *Click on every beat* (`M`, in *Sound*) clicks on every beat; the first beat of the bar is accented.
 
 ## Listen
 
-Press **♪ Listen** or `H` (in wait mode `Space` also works) to hear:
+Press **Listen first** or `H` (in Learn `Space` also works) to hear:
 
 - *this phrase*: the bar you are in and the next one,
-- *the loop range*, or
+- *the bars you chose*, or
 - *the whole piece*.
 
-Tick *my hand only* to hear just the hand you are practising. It plays at your practice tempo on the *Sound* output.
-Press `Space`, `H` or `Esc` to stop. Afterwards you continue at the same note (wait mode), or the pass starts again (play-along).
+Turn on *Only my hand* to hear just the hand you are practising. It plays at your practice tempo on the *Sound* output.
+Press `Space`, `H` or `Esc` to stop. Afterwards you continue at the same note (Learn), or the round starts again (Play in time).
 
 ## Sound and your piano
 
-*Sound* chooses where the app plays notes: **Computer speakers** or a **MIDI output**, usually your piano.
-With the piano selected, the piano plays the music with its own sound: Listen, *Other hand plays* and your recordings.
+*Sound* (top bar) chooses where the app plays notes: **This computer** or **My piano** (a MIDI output).
+With the piano selected, the piano plays the music with its own sound: Listen, *The other hand plays along* and your recordings.
 
 - *Test* plays a short chord on the chosen output.
 - The volume slider sets how loud the app plays. Very quiet notes in a file are lifted so you can still hear them.
@@ -89,30 +90,30 @@ With the piano selected, the piano plays the music with its own sound: Listen, *
 - Some pianos send the notes they receive straight back. The app recognises this echo and does not score it.
 - When the app stops, it releases only the notes it played and lifts only a pedal it pressed itself.
 - On many pianos the app's pedal and your own foot pedal act on the same sustain. If you pedal yourself, choose
-  **No pedal** for the piece, so the app does not lift or press it while you play.
+  **None** for the piece, so the app does not lift or press it while you play.
 
 ## Sustain pedal
 
-Next to *Sound*, each piece has a pedal choice:
+In *Sound*, each piece has a pedal choice (the chip under the sheet shows it):
 
-- **Pedal as written**: the pedal stored in the MIDI file. Many files have none (the menu then says so). This is the
+- **As written**: the pedal stored in the MIDI file. Many files have none (the menu then says so). This is the
   default for files that have a pedal.
-- **Suggested pedal**, the default for files without one: the app works out a pedal for you. It changes where the left-hand harmony changes (usually once
+- **Suggested**, the default for files without one: the app works out a pedal for you. It changes where the left-hand harmony changes (usually once
   a bar), holds over tied and broken chords, and lifts when the left hand rests. A good starting point; your teacher or
   your ear may prefer other changes.
-- **No pedal**.
+- **None**.
 
 What it does:
 
-- **Listen** and **Other hand plays** press the pedal while the app plays, on the piano or the speakers. With the piano
-  as *Sound*, the pedal also holds the notes you play, as if someone pressed it for you (choose **No pedal** if you
-  pedal yourself). The status line shows **Ped.** while the app holds it.
+- **Listen** and **The other hand plays along** press the pedal while the app plays, on the piano or the speakers. With the piano
+  as *Sound*, the pedal also holds the notes you play, as if someone pressed it for you (choose **None** if you
+  pedal yourself). The line under the music shows **Ped.** while the app holds it.
 - The **sheet** shows the pedal under the left hand: *Ped.*, a line while it is down, and a notch where it changes
   (lift and press again just after the new notes). A suggested pedal is drawn in grey.
 - The **falling notes** get a pedal lane at the right: pedal blocks come down like notes, with a small gap where the
   pedal changes (lighter when suggested). Next to the keyboard, the **Pedal** key gets an outline when the music wants
   the pedal down, and lights up when your foot presses it (grey when the app holds it).
-- **⤓ Bars .mid** keeps the pedal in the file, and **● Rec** records your own pedal.
+- **Save bars as MIDI** keeps the pedal in the file, and **Record** records your own pedal.
 
 ## Your bar stats
 
@@ -120,21 +121,21 @@ Every bar you finish is saved for each piece and hand, in this browser only.
 
 - Wrong keys and missed notes count fully; early, late and long hesitations count half.
 - The score is a moving average, so getting better shows quickly.
-- *Practise next* suggests loops around the weakest bars for the hands you selected. Click one to loop it.
-- *Reset stats* forgets the stats of the current piece.
+- *Practise next* suggests loops around the weakest bars for the hands you selected. Click one to repeat it.
+- *Forget the slips in this piece* (in *Bars*) forgets the stats of the current piece.
 
 ## Record and export
 
-- **● Rec** records what you play, pedals included. In play-along the take starts with the count-in, so the bars line up when you open the file in a DAW.
-- **▶ Take** plays the recording back on the *Sound* output, for example the piano.
-- **⤓ Take .mid** saves the recording as a MIDI file.
-- **⤓ Bars .mid** saves the selected bars of the piece (both hands) as a MIDI file, for Studio Pro, MuseScore or the piano.
+- **Record** (top bar, then the big button) records what you play, pedals included. In Play in time the take starts with the count-in, so the bars line up when you open the file in a DAW.
+- **Play it back** plays the recording back on the *Sound* output, for example the piano.
+- **Save as MIDI** saves the recording as a MIDI file.
+- **Save bars …** saves the selected bars of the piece (both hands) as a MIDI file, for Studio Pro, MuseScore or the piano.
 
 ## Sheet music
 
 The sheet shows a line of bars around the bar you are in. It is drawn from the piece's MIDI data, so it works for any
 piece, but it is a **simplified transcription**: one voice per hand (a note held under moving notes of the same hand is shortened), notes quantised to 32nds, no triplets, fingering or dynamics.
-Untick *Sheet* to get more room for the falling notes.
+Choose *Falling notes* next to the title to see the notes come down instead.
 
 When you run the app yourself and a PDF with the same name sits next to the piece (for example `my-pieces/song.mid` and `my-pieces/song.pdf`),
 a **PDF** button opens it. To jump to the right page, add `my-pieces/song.json` with the first bar of each page:
@@ -146,8 +147,8 @@ a **PDF** button opens it. To jump to the right page, add `my-pieces/song.json` 
 ## Your own pieces
 
 - When you run the app yourself (`npm start`), put `.mid` files in the **`my-pieces/`** folder and reload the page. This folder is never published: keep scores you don't own the rights to there.
-- Or, also in the online version, click **Open MIDI…** or drop a file on the page. It is kept in this browser.
-- **Hands…** sets which part of the file is which hand. Files with two or more tracks get one part per track (the higher one is the right hand); one track with several channels uses the channels; one track with one channel is split at a pitch you choose.
+- Or, also in the online version, click **Add a piece** on Home or drop a file on the page. It is kept in this browser.
+- **Which hand is which** (on Home, and right after you add a piece) sets which part of the file is which hand. Files with two or more tracks get one part per track (the higher one is the right hand); one track with several channels uses the channels; one track with one channel is split at a pitch you choose.
 
 Where to get MIDI files: in MuseScore, *File → Export → MIDI*. From a PDF you need a MIDI or MusicXML version
 first, for example with MuseScore's PDF import. Check the result against the PDF: optical recognition makes mistakes.
@@ -156,10 +157,10 @@ To see what the app makes of a file: `npm run inspect -- my-pieces/song.mid --ba
 
 ## Settings
 
-Click **Settings** in the top bar.
+Click **Settings** (the sliders icon) on Home or Practice. Its pages: Piano and sound, Practice, Screen (with the **Look**: Light, Dark or Like this computer), Playback, Use as an app and About; then the Guide and What's new.
 
-- **Keep playing when Piano Practice is in the background.** Normally Listen, *Other hand plays*, the metronome,
-  play-along and takes pause as soon as you switch to another window, so nothing plays on its own. Tick this to let
+- **Keep playing when another window is in front** (Settings › Playback). Normally Listen, the other hand, the click,
+  Play in time and takes pause as soon as you switch to another window, so nothing plays on its own. Turn this on to let
   them carry on, for example while you read the PDF or watch a lesson in another window.
 - **Use as an app** (optional, see below).
 - **Made by** and **Credits**: who made the app, where to send feedback, and the open-source parts it uses.
@@ -209,31 +210,31 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 
 `piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`.
 `pedal` is `file` (as written), `auto` (suggested) or `off`.
-`open=settings`, `open=guide`, `open=news` or `open=help` opens that panel.
+`open=settings`, `open=guide`, `open=news` or `open=help` opens that page; `open=home`, `open=connect` or `open=practice` opens that screen.
 
 ## Keyboard shortcuts
 
 | Key | Action |
 |---|---|
-| `Space` | play-along: start / pause · wait mode: Listen · during Listen: stop |
+| `Space` | Play in time: start / pause · Learn: Listen · during Listen: stop |
 | `H` | Listen / stop |
 | `Esc` | stop Listen |
-| `W` / `P` | wait mode / play-along |
+| `W` / `P` | Learn / Play in time |
 | `1` `2` `3` | right hand / left hand / both |
 | `R` | restart the range |
-| `←` `→` | back one note / skip one note (wait mode) |
-| `L` | loop on / off |
-| `M` | metronome on / off |
+| `←` `→` | back one note / skip one note (Learn) |
+| `L` | repeat the bars on / off |
+| `M` | click on every beat on / off |
 | `[` `]` (or `-` `+`) | tempo −5% / +5% |
 
 ## Troubleshooting
 
-**The piano does not show up.** Click *Help*: it lists what Chrome sees and the last messages from your piano.
+**The piano does not show up.** Click the piano chip at the top (or *It's not showing up*): it lists what the browser sees and the keys that get through.
 See also the [Piano and MIDI FAQ](#piano-and-midi-faq).
 Use a USB cable (Bluetooth MIDI often does not appear in Chrome on Windows), allow MIDI in the site settings
-(the icon left of the address bar), close other programs that use the piano (DAWs such as Studio Pro), then click *Retry*.
+(the icon left of the address bar), close other programs that use the piano (DAWs such as Studio Pro), then click *Look again*.
 
-**No sound from the speakers.** Click the page once, then *Test*. Check that *Sound* is set to *Computer speakers*.
+**No sound from the speakers.** Click the page once, then *Test*. Check that *Sound* is set to *This computer*.
 
 **The piano does not play.** Choose the piano in *Sound* and press *Test*. If another program has the piano's port, close it and choose the piano again.
 
@@ -255,11 +256,11 @@ cable plugged in.
 port. Piano Practice treats it as the same piano. Old entries pile up as hidden "ghost" devices; if ports stop
 appearing, open Device Manager › View › Show hidden devices and remove the greyed-out entries of your piano.
 
-**Help shows no messages when I press keys.** First make sure you are pressing keys while you watch the list. If it stays
+**It's not showing up shows no keys when I press them.** First make sure you are pressing keys while you watch the list. If it stays
 empty, another program has the piano's port: close DAWs (Fender Studio Pro, formerly Studio One…), piano apps and
-other browser tabs that use MIDI, then click *Retry*.
+other browser tabs that use MIDI, then click *Look again*.
 
-**Every key shows twice in Help, on two channels.** The piano's **Dual / Layer** voice is on: the piano sends the main
+**Every key shows twice, on two channels.** The piano's **Dual / Layer** voice is on: the piano sends the main
 voice on one channel and the layer on another (on the Dynatone, channel 1 and channel 2). Piano Practice counts each key once, so you can leave it, or press the
 Dual / Layer button to turn it off.
 
