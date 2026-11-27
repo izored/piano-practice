@@ -52,13 +52,15 @@ function markup() {
     </section>
 
     <footer class="hm-foot" aria-label="About Piano Practice">
-      <div class="hm-foot__top">
+      <div class="hm-foot__main">
         <div class="scr-brand">${logoMark({ size: 24 })}Piano Practice</div>
-        <span id="homeVersion" class="pp-tag pp-tag--quiet">Version</span>
+        <p class="hm-foot__who">Made by <strong id="homeAboutName">Reda Izo</strong><span id="homeAboutRole">, Creative Director</span>. <span id="homeAboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</span></p>
+        <nav id="homeAboutLinks" class="hm-foot__links" aria-label="Links"></nav>
       </div>
-      <p class="hm-foot__who">Made by <strong id="homeAboutName">Reda Izo</strong><span id="homeAboutRole">, Creative Director</span>. <span id="homeAboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</span></p>
-      <nav id="homeAboutLinks" class="hm-foot__links" aria-label="Links"></nav>
-      <p class="hm-foot__small">Free and open source, <a id="homeLicence" class="hm-foot__lic" href="https://github.com/izored/piano-practice/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>. No account, no tracking: everything stays in this browser. Sheet music with VexFlow and the Bravura font, text in Inter. Provided as is, without any warranty.</p>
+      <div class="hm-foot__side">
+        <span id="homeVersion" class="pp-tag pp-tag--quiet">Version</span>
+        <p class="hm-foot__small">Free and open source, <a id="homeLicence" class="hm-foot__lic" href="https://github.com/izored/piano-practice/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>. No account, no tracking: everything stays in this browser. Sheet music with VexFlow and the Bravura font, text in Inter. Provided as is, without any warranty.</p>
+      </div>
     </footer>
   </main>`;
 }
