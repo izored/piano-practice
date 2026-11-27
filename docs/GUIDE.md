@@ -77,7 +77,7 @@ Press **Listen first** or `H` (in Learn `Space` also works) to hear:
 - *the whole piece*.
 
 Turn on *Only my hand* to hear just the hand you are practising. It plays at your practice tempo on the *Sound* output.
-Press `Space`, `H` or `Esc` to stop. Afterwards you continue at the same note (Learn), or the round starts again (Play in time).
+Press `Space` or play to pause it and again to carry on from the same note; `H` or `Esc` stops it. Afterwards you continue at the same note (Learn), or the round starts again (Play in time).
 
 ## Sound and your piano
 
@@ -216,7 +216,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 
 | Key | Action |
 |---|---|
-| `Space` | Play in time: start / pause · Learn: Listen · during Listen: stop |
+| `Space` | Play in time: start / pause · Learn: Listen · during Listen: pause / carry on |
 | `H` | Listen / stop |
 | `Esc` | stop Listen |
 | `W` / `P` | Learn / Play in time |

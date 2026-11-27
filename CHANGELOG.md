@@ -23,6 +23,7 @@ All notable changes to Piano Practice are listed here.
 - Practice shows five things: Hands, play, speed, the bars being repeated and Listen first. Choose bars, Listen first, Sound and pedal, and Record yourself open as panels. *Sheet music* or *Falling notes* is a switch by the title.
 - Strict, note names, bigger keys and bars ahead moved to Settings (Practice and Screen); the click on every beat is in Sound.
 - Keys pressed on Connect or It's not showing up, to try the piano, no longer count in the bar stats.
+- A new speed applies at once while Listen plays. `Space` or play pauses a Listen and carries on from the same note; `H` or `Esc` stops it.
 - Under the hood, the interface is one module per screen and panel (`js/ui/`), on design tokens (`css/tokens.css`).
 
 ## [0.4.0] - 2026-11-27

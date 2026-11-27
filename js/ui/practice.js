@@ -153,7 +153,7 @@ function mount(app, shell) {
   $('fasterBtn').addEventListener('click', () => app.setTempo(settings.tempo + 5));
   // the big button does what Space does: Play in time starts / pauses; Learn plays this phrase for you
   const transport = () => {
-    if (app.listen) app.stopListen();
+    if (app.listen) app.listen.paused ? app.resumeListen() : app.pauseListen(); // H or Esc stops it
     else if (app.isPlay()) app.togglePlay();
     else app.startListen();
   };
@@ -188,10 +188,11 @@ function mount(app, shell) {
 
     const play = app.isPlay();
     const running = !!engine && play && !engine.paused;
-    const label = app.listen ? 'Stop' : play ? (running ? 'Pause' : 'Start') : 'Play this phrase for me';
+    const listening = !!app.listen && !app.listen.paused;
+    const label = app.listen ? (listening ? 'Pause' : 'Carry on listening') : play ? (running ? 'Pause' : 'Start') : 'Play this phrase for me';
     $('playBtn').setAttribute('aria-label', label);
     $('playBtn').title = (play ? label : 'Hear this phrase, then play it') + ' (Space)';
-    const want = running || app.listen ? 'pause' : 'play';
+    const want = running || listening ? 'pause' : 'play';
     if (want !== playIcon) $('playBtn').innerHTML = icon(want);
     playIcon = want;
     $('backBtn').hidden = play;
@@ -219,13 +220,18 @@ function mount(app, shell) {
     if (listen) {
       const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, listen.engine.clock))].number;
       const down = listen.player.sustained;
-      const key = 'listen|' + barNo + '|' + down;
+      const key = 'listen|' + barNo + '|' + down + '|' + listen.paused;
       if (key === lastStatus) return;
       lastStatus = key;
       $('barNow').textContent = barNo;
       const range = listen.from === listen.to ? `bar ${listen.from}` : `bars ${listen.from}–${listen.to}`;
+      if (listen.paused) {
+        $('nextNotes').innerHTML = `Listening paused at bar ${barNo} <span class="muted">· play or Space carries on from here</span>`;
+        $('progress').textContent = 'Esc stops listening.';
+        return;
+      }
       $('nextNotes').innerHTML = `Listening to ${range}${down ? ' ' + ped : ''} <span class="muted">· ${app.sound.target === 'midi' ? 'on your piano' : 'on the speakers'}</span>`;
-      $('progress').textContent = 'Then it is your turn. Space or Esc stops it.';
+      $('progress').textContent = 'Then it is your turn. Space pauses, Esc stops.';
       return;
     }
     const clock = Math.max(0, engine.clock - app.snapOffset);

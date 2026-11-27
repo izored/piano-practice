@@ -150,6 +150,8 @@ const app = {
   toggleListen: () => (listen ? stopListen() : startListen()),
   startListen: (what, then) => startListen(what, then),
   stopListen: () => stopListen(),
+  pauseListen: () => pauseListen(),
+  resumeListen: () => resumeListen(),
   noteOn: (p) => noteOn(p),
   noteOff: (p) => noteOff(p),
   resize: () => resize(),
@@ -564,7 +566,7 @@ function togglePlay() {
   if (!engine || !isPlay()) return;
   sound.synth.ensure(); // audio needs a user gesture
   stopTake();
-  if (listen) return stopListen();
+  if (listen) return listen.paused ? resumeListen() : pauseListen();
   if (engine.paused) {
     hideMessage();
     const atStart = engine.done || engine.clock <= engine.rangeStart - engine.countInTicks + 1;
@@ -773,7 +775,26 @@ function startListen(what = settings.listenWhat, then = null) {
   le.on('done', () => stopListen(true));
   le.start();
   hideMessage();
-  listen = { engine: le, player, from, to, then };
+  listen = { engine: le, player, from, to, then, paused: false };
+  syncControls();
+}
+
+/** Pause a Listen where it is (play or Space carries on from there; H or Esc stops it). */
+function pauseListen() {
+  if (!listen || listen.paused) return;
+  listen.paused = true;
+  listen.engine.pause();
+  listen.player.stop();
+  sound.allOff();
+  syncControls();
+}
+
+function resumeListen() {
+  if (!listen || !listen.paused) return;
+  sound.synth.ensure();
+  listen.paused = false;
+  listen.player.seek(listen.engine.clock, { quiet: true }); // the pedal goes down again as the music moves
+  listen.engine.start();
   syncControls();
 }
 
@@ -1120,6 +1141,7 @@ function setTempo(pct) {
   settings.tempo = clamp(pct, 30, 100);
   saveSettings();
   if (engine) engine.setTempo(settings.tempo / 100);
+  if (listen) listen.engine.setTempo(settings.tempo / 100); // a Listen follows the speed at once too
   syncControls();
 }
 
