@@ -3,7 +3,9 @@
 .hd-part { flex-wrap: wrap; }
 .hd-part__title { display: block; font: 600 17px/24px var(--font-sans); }
 .hd-seg { background: var(--paper); }
-.hd-seg .pp-seg__opt { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.hd-seg { flex-wrap: wrap; }
+.hd-seg .pp-seg__opt { padding: 0 14px; font-size: 15px; }
+@media (max-width: 520px) { .hd-seg { display: flex; width: 100%; } .hd-seg .pp-seg__opt { flex: 1 1 auto; justify-content: center; } }
 .hd-split { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .hd-split__title { display: block; font: 600 17px/24px var(--font-sans); }
 .hd-split--off .pp-stepper { opacity: 0.45; }

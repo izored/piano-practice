@@ -69,6 +69,7 @@ const SHELL = [
   'pieces/demo-five-finger-warm-up.mid',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon.svg',
   'docs/GUIDE.md',
   'CHANGELOG.md',
 ];

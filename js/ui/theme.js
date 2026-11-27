@@ -42,6 +42,9 @@ function setTheme(next) {
     if (root.dataset) root.dataset.theme = next;
     else if (root.setAttribute) root.setAttribute('data-theme', next);
   }
+  // the colour of the installed app's title bar follows the page (paper)
+  const meta = doc() && doc().querySelector && doc().querySelector('meta[name="theme-color"]');
+  if (meta && meta.setAttribute) meta.setAttribute('content', next === 'dark' ? '#111113' : '#ffffff');
   const changed = next !== theme;
   theme = next;
   if (!changed) return;

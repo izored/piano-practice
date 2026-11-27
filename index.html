@@ -5,10 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piano Practice</title>
-  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#161920">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Learn a piece on your own digital piano: wait mode, play-along, listen on the piano, bar stats, sheet music.">
   <script>
     // the Look setting, before the page paints (js/ui/theme.js keeps it up to date)
@@ -40,6 +41,9 @@
   <!-- The screens and panels are built by the modules in js/ui/ (js/ui/shell.js puts them here). -->
   <div id="app"></div>
   <div id="panels"></div>
+  <!-- messages over whichever screen is showing (js/ui/practice.js fills them) -->
+  <div id="message" class="message" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script>
     if (location.protocol === 'file:') {
       const m = document.createElement('div');

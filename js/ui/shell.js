@@ -97,8 +97,15 @@ export class Shell {
   /** Show one screen ('connect', 'help', 'home' or 'practice') and hide the others. */
   show(name) {
     if (!this.sections[name]) return;
+    const changed = this.current !== name;
     for (const [n, s] of Object.entries(this.sections)) s.hidden = n !== name;
     this.current = name;
+    // the button that was clicked is gone with the old screen: give focus to the new screen's title
+    const h = changed && this.sections[name].querySelector && this.sections[name].querySelector('h1');
+    if (h && h.focus) {
+      if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
+    }
     this.call('screenShown', name);
   }
 

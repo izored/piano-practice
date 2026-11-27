@@ -24,7 +24,7 @@
 .hm-list li:last-child { border-bottom: 0; }
 .hm-piece { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 84px; padding: 14px 20px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .hm-piece:hover { background: var(--surface); }
-.hm-piece[aria-current="true"] .hm-piece__tile { background: var(--ink); color: var(--sky); }
+.hm-piece[aria-current="true"] .hm-piece__tile { background: var(--sky); color: #1d1d1f; }
 .hm-piece__tile { width: 56px; height: 56px; flex: none; border-radius: 14px; background: var(--mist); color: var(--ink); display: flex; align-items: center; justify-content: center; }
 .hm-piece__text { flex: 1; min-width: 0; }
 .hm-piece__name { display: block; font: 600 19px/26px var(--font-sans); overflow-wrap: anywhere; }

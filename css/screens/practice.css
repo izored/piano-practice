@@ -8,8 +8,6 @@
 .pr-home svg { width: 22px; height: 22px; }
 .pr-top__end { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .pr-chip { height: var(--touch); border: 0; cursor: pointer; }
-.pr-version { min-height: var(--touch); padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--mist); color: var(--graphite); font: var(--type-caption); font-variant-numeric: tabular-nums; cursor: pointer; }
-.pr-version.new { background: var(--sky); color: #1d1d1f; }
 
 /* the music column: title, sheet, what to play now, bar strip */
 .pr-main { flex: none; display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: var(--content-max); min-height: 0; margin: 0 auto; box-sizing: border-box; padding: var(--space-5) var(--space-6) var(--space-2); }

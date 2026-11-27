@@ -74,13 +74,13 @@ function mount(app) {
     const connected = !app.midiOff && midi.status === 'connected';
     const looking = !app.midiOff && (midi.status === 'idle' || midi.status === 'requesting');
     let text;
-    if (app.midiOff) text = 'Started without a piano. Look again to use yours.';
+    if (app.midiOff) text = 'Started without a piano (the link says nomidi). Open Piano Practice without it to use yours.';
     else if (connected) text = heard ? `We heard your piano (${midi.selectedName}). You're ready.` : `${midi.selectedName} is connected. Press a key to try it.`;
     else if (looking || midi.status === 'no-devices') text = 'Listening for your piano…';
     else text = (STATUS_TEXT[midi.status] || [midi.status])[0] + '. See It\'s not showing up.';
     $('connectStatusText').textContent = text;
     $('connectStatus').className = 'cn-status' + (connected ? ' cn-status--ok' : looking || midi.status === 'no-devices' ? ' cn-status--looking' : ' cn-status--off');
-    $('connectRetry').hidden = connected;
+    $('connectRetry').hidden = connected || app.midiOff;
     $('connectGo').hidden = !connected;
   }
 

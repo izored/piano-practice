@@ -256,14 +256,13 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.ok(byId('aboutActions').children.some((a) => /^mailto:dev@izo\.red/.test(a.href)));
 
   // Settings > Look: Like this computer by default (light here), Dark is saved and set on <html>
-  assert.equal(byId('lookSelect').value, 'auto');
+  assert.equal(byId('lookAuto').getAttribute('aria-pressed'), 'true');
   assert.equal(document.documentElement.dataset.theme, 'light');
-  byId('lookSelect').value = 'dark';
-  byId('lookSelect').dispatch('change');
+  byId('lookDark').click();
   assert.equal(document.documentElement.dataset.theme, 'dark');
   assert.equal(JSON.parse(storage.get('pp.settings')).look, 'dark');
-  byId('lookSelect').value = 'light';
-  byId('lookSelect').dispatch('change');
+  byId('lookLight').click();
+  assert.equal(byId('lookLight').getAttribute('aria-pressed'), 'true');
   assert.equal(document.documentElement.dataset.theme, 'light');
 
   const hide = () => {
@@ -295,8 +294,7 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'stopped when hidden');
 
   // background on: the Listen keeps going without animation frames and ends by itself
-  byId('bgPlayChk').checked = true;
-  byId('bgPlayChk').dispatch('change');
+  byId('bgPlayChk').click(); // the switch: on
   key('h');
   frames(3);
   assert.match(byId('nextNotes').innerHTML, /Listening/);

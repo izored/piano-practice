@@ -14,7 +14,7 @@ function markup() {
     <div class="scr-brand">${logoMark({ size: 30 })}Piano Practice</div>
     <div class="scr-top__end">
       <button id="homeChip" type="button" class="pp-chip pr-chip pp-chip--looking"><span class="pp-chip__dot"></span><span id="homeStatus" role="status">Looking for your piano</span></button>
-      <button id="homeSettings" type="button" class="pp-icon-btn" aria-label="Settings" title="Settings">${icon('settings')}</button>
+      <button id="homeSettings" type="button" class="pp-icon-btn st-news-dot" aria-label="Settings, the Guide and What's new" title="Settings, Guide, What's new">${icon('settings')}</button>
     </div>
   </header>
   <main class="hm-main">
@@ -74,6 +74,7 @@ function mount(app) {
     const piece = app.piece;
     const e = app.entry;
     $('homeContinue').disabled = !piece;
+    if ($('partsBtn')) $('partsBtn').disabled = !piece;
     $('homeListen').disabled = !piece;
     if (!piece || !e) {
       $('homeTitle').textContent = 'Choose a piece';

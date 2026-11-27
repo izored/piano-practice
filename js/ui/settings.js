@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Settings: the Look (Light / Dark / Like this computer), playback in the background, using it as an
-// app (optional), who made it, and the credits.
+// Settings: Piano and sound, Practice, Screen (with the Look), Playback, Use as an app (optional), About
+// (who made it, the credits), then the Guide and What's new. A full-window panel over the screen.
 import { LOOKS, LOOK_LABELS } from './theme.js';
+import { icon, logoMark } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
+const SECTIONS = [
+  ['piano', 'Piano and sound'],
+  ['practice', 'Practice'],
+  ['screen', 'Screen'],
+  ['playback', 'Playback'],
+  ['app', 'Use as an app'],
+  ['about', 'About'],
+];
+const LOOK_IDS = { light: 'lookLight', dark: 'lookDark', auto: 'lookAuto' };
 
 const safeHref = (u, ...schemes) => {
   try {
@@ -14,65 +24,122 @@ const safeHref = (u, ...schemes) => {
   }
 };
 
+const sw = (id, title, sub = '') => `
+  <div class="pp-row st-row"><span id="${id}Label">${title}${sub ? `<span class="pp-row__sub">${sub}</span>` : ''}</span><button id="${id}" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="${id}Label"></button></div>`;
+
 function markup() {
   return `
-  <dialog id="settingsDialog" class="guide-dialog settings-dialog" aria-label="Settings">
-    <div class="guide-head">
-      <h2>Settings</h2>
-      <form method="dialog"><button value="close">Close</button></form>
-    </div>
-    <div class="doc settings-body">
-      <section class="set-card">
-        <h3>Look</h3>
-        <p><label for="lookSelect">Colours </label><select id="lookSelect">${LOOKS.map((v) => `<option value="${v}">${LOOK_LABELS[v]}</option>`).join('')}</select></p>
-        <p class="muted">Light is a white page with black ink. Dark is easier on the eyes in a dim room. <i>Like this computer</i> follows the computer's own setting.</p>
-      </section>
+  <dialog id="settingsDialog" class="pn-dialog st-sheet" aria-labelledby="settingsTitle">
+    <nav class="st-nav" aria-label="Settings pages">
+      <div class="st-nav__head">
+        <h1 id="settingsTitle" class="st-title">Settings</h1>
+        <form method="dialog"><button class="pp-icon-btn" value="close" aria-label="Close settings">${icon('close')}</button></form>
+      </div>
+      ${SECTIONS.map(([id, label]) => `<button type="button" class="st-nav__item" data-section="${id}" id="stNav-${id}" aria-current="false">${label}</button>`).join('')}
+      <div class="st-nav__sep"></div>
+      <button id="guideBtn" type="button" class="st-nav__item">Guide</button>
+      <button id="versionBtn" type="button" class="st-nav__item">What's new <span class="pp-tag st-new">New</span></button>
+    </nav>
 
-      <section class="set-card">
-        <h3>Piano and practice</h3>
-        <p><label for="deviceSelect">Your piano </label><select id="deviceSelect"></select></p>
-        <p><label class="check"><input id="strictChk" type="checkbox"> A wrong key stops the chord</label></p>
-        <p><label class="check"><input id="namesChk" type="checkbox"> Note names on the keys</label></p>
-        <p><label class="check"><input id="fitChk" type="checkbox"> Bigger keys: only the ones this piece uses</label></p>
-        <p><label for="lookahead">Bars ahead in the falling notes </label><input id="lookahead" type="range" min="1" max="6" step="1"></p>
-      </section>
-
-      <section class="set-card">
-        <h3>Playback</h3>
-        <label class="check"><input id="bgPlayChk" type="checkbox"> Keep playing when Piano Practice is in the background</label>
-        <p class="muted">Listen, <i>Other hand plays</i>, the metronome, play-along and your takes carry on, on the piano or the speakers, while you look at another window (a PDF, a video lesson). When this is off they pause as soon as you switch away, so nothing plays on its own.</p>
-      </section>
-
-      <section class="set-card">
-        <h3>Use as an app <span class="muted">(optional)</span></h3>
-        <p class="muted">Piano Practice works in a normal browser tab. If you prefer, it can have its own window and icon.</p>
-        <p><button id="installBtn" type="button" class="primary" hidden>Install Piano Practice</button> <span id="installNote" class="muted"></span></p>
-        <p class="muted">On Windows you can also put it in the Start menu and have it start with Windows.</p>
-        <p><a id="appHowTo" class="btn small" href="https://github.com/izored/piano-practice/blob/main/docs/GUIDE.md#use-it-as-an-app-optional" target="_blank" rel="noopener noreferrer">How to set it up (on GitHub)</a></p>
-      </section>
-
-      <section class="set-card about-card">
-        <span class="eyebrow">Made by</span>
-        <div class="about-name" id="aboutName">Reda Izo</div>
-        <div class="about-role" id="aboutRole">Creative Director · Piano Practice</div>
-        <p class="about-bio" id="aboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
-        <div class="btn-row" id="aboutLinks"></div>
-        <div class="about-support">
-          <p class="muted">Piano Practice is free and open source. If it's useful to you, a star on GitHub helps other people find it.</p>
-          <div class="btn-row" id="aboutActions"></div>
+    <div class="st-main" id="settingsMain">
+      <section class="st-section" data-page="piano">
+        <h2 class="st-h2">Piano and sound</h2>
+        <div class="st-block">
+          <p class="pp-group__title">Your piano</p>
+          <div class="pp-group">
+            <div class="pp-row st-row"><label for="deviceSelect">Piano</label><select id="deviceSelect" class="st-select"></select></div>
+            <div class="pp-row st-row"><span id="settingsPianoText">–</span><button id="settingsRetry" type="button" class="pp-btn st-white">Look again</button></div>
+            <button id="settingsHelp" type="button" class="pp-row st-link">It's not showing up${icon('open', { size: 20 })}</button>
+          </div>
         </div>
-        <p class="about-version muted" id="aboutVersion"></p>
-        <p class="about-disclaimer muted">Provided as is, without any warranty: you use Piano Practice at your own risk.</p>
+        <div class="st-block">
+          <p class="pp-group__title">Sound</p>
+          <div class="pp-group">
+            <div class="pp-row st-row"><span>Play the music on</span>
+              <div class="pp-seg st-seg" role="group" aria-label="Play the music on">
+                <button id="setOutComputer" type="button" class="pp-seg__opt">This computer</button>
+                <button id="setOutPiano" type="button" class="pp-seg__opt">My piano</button>
+              </div>
+            </div>
+            <div class="pp-row st-row"><label for="setVolume">Volume</label><input id="setVolume" class="st-range" type="range" min="0" max="100" step="5"><button id="setTestSound" type="button" class="pp-btn st-white">Test</button></div>
+          </div>
+          <p class="st-note">The sustain pedal is chosen for each piece, in Sound on the Practice screen.</p>
+        </div>
       </section>
 
-      <section class="set-card">
-        <h3>Credits</h3>
-        <ul>
-          <li>Sheet music drawn with <a href="https://github.com/0xfe/vexflow" target="_blank" rel="noopener noreferrer">VexFlow</a> (MIT licence) and the <a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener noreferrer">Bravura</a> music font by Steinberg (SIL Open Font Licence).</li>
-          <li>Text set in <a href="https://rsms.me/inter/" target="_blank" rel="noopener noreferrer">Inter</a> by Rasmus Andersson (SIL Open Font Licence).</li>
-          <li>Demo pieces: <i>Ode to Joy</i> by Ludwig van Beethoven and a five-finger warm-up, public-domain melodies in simple arrangements made for this app.</li>
-          <li>Talks to your piano through the browser's <a href="https://www.w3.org/TR/webmidi/" target="_blank" rel="noopener noreferrer">Web MIDI</a> standard. No account, no tracking: everything stays in your browser.</li>
-        </ul>
+      <section class="st-section" data-page="practice" hidden>
+        <h2 class="st-h2">Practice</h2>
+        <div class="pp-group">
+          ${sw('strictChk', 'A wrong key stops the chord', 'A wrong key you are still holding keeps the chord from counting')}
+          ${sw('setMetroChk', 'Click on every beat', 'In Play in time; the first beat of each bar is louder')}
+          ${sw('setEchoChk', 'Play it for me before each round', 'The app plays the bars, then it is your turn')}
+          ${sw('setMineChk', 'Listen to only my hand', 'Listen first plays just the hand you practise')}
+        </div>
+      </section>
+
+      <section class="st-section" data-page="screen" hidden>
+        <h2 class="st-h2">Screen</h2>
+        <div class="pp-group">
+          ${sw('namesChk', 'Note names on the keys')}
+          ${sw('fitChk', 'Bigger keys', 'Show only the keys this piece uses')}
+          <div class="pp-row st-row"><span>Bars ahead<span class="pp-row__sub">How far the falling notes look ahead</span></span>
+            <div class="pp-stepper" role="group" aria-label="Bars ahead">
+              <button id="aheadDown" type="button" class="pp-icon-btn st-white" aria-label="Fewer">${icon('slower')}</button>
+              <span class="pp-stepper__value"><span id="lookahead" class="pp-stepper__num">2</span></span>
+              <button id="aheadUp" type="button" class="pp-icon-btn st-white" aria-label="More">${icon('faster')}</button>
+            </div>
+          </div>
+          <div class="pp-row st-row"><span>Look<span class="pp-row__sub">Light is a white page with black ink; Dark is easier in a dim room</span></span>
+            <div class="pp-seg pp-seg--ink st-seg" role="group" aria-label="Look">
+              ${LOOKS.map((v) => `<button id="${LOOK_IDS[v]}" type="button" class="pp-seg__opt" data-look="${v}">${LOOK_LABELS[v]}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="st-section" data-page="playback" hidden>
+        <h2 class="st-h2">Playback</h2>
+        <div class="pp-group">${sw('bgPlayChk', 'Keep playing when another window is in front')}</div>
+        <p class="st-text">Listen, the other hand, the beat, Play in time and your recording carry on while you read a PDF or watch a lesson in another window. When this is off they pause as soon as you switch away, so nothing plays on its own.</p>
+      </section>
+
+      <section class="st-section" data-page="app" hidden>
+        <h2 class="st-h2">Use as an app</h2>
+        <div class="pp-card st-card">
+          <p class="st-text">Piano Practice works in a normal browser tab. If you prefer, it can have its own window and icon, and open even without a connection. Nothing changes unless you choose it.</p>
+          <div><button id="installBtn" type="button" class="pp-btn pp-btn--primary pp-btn--lg" hidden>Install Piano Practice</button></div>
+          <p id="installNote" class="st-note"></p>
+          <p class="st-note">On Windows it can also go in the Start menu and start with Windows. <a id="appHowTo" class="st-a" href="https://github.com/izored/piano-practice/blob/main/docs/GUIDE.md#use-it-as-an-app-optional" target="_blank" rel="noopener noreferrer">How to set it up</a></p>
+        </div>
+      </section>
+
+      <section class="st-section" data-page="about" hidden>
+        <h2 class="st-h2">About</h2>
+        <div class="pp-card st-card about-card">
+          <div class="st-brand">${logoMark({ size: 40 })}<span>Piano Practice</span></div>
+          <div>
+            <p class="pp-group__title st-made">Made by</p>
+            <p class="st-name" id="aboutName">Reda Izo</p>
+            <p class="st-role" id="aboutRole">Creative Director · Piano Practice</p>
+          </div>
+          <p class="st-text" id="aboutBio">I build tools I want to use. Piano Practice helps you learn a piece on your own digital piano. On your machine.</p>
+          <div class="st-links" id="aboutLinks"></div>
+          <div class="pp-group st-support">
+            <p class="st-support__text">Piano Practice is free and open source. If it helps you, a star on GitHub helps other people find it.</p>
+            <div class="st-links" id="aboutActions"></div>
+          </div>
+          <p class="st-small" id="aboutVersion"></p>
+          <p class="st-small">Provided as is, without any warranty: you use Piano Practice at your own risk.</p>
+        </div>
+        <div class="st-block">
+          <p class="pp-group__title">Credits</p>
+          <ul class="pp-group st-credits">
+            <li>Sheet music drawn with <a class="st-a" href="https://github.com/0xfe/vexflow" target="_blank" rel="noopener noreferrer">VexFlow</a> (MIT licence) and the <a class="st-a" href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener noreferrer">Bravura</a> music font by Steinberg (SIL Open Font Licence).</li>
+            <li>Text set in <a class="st-a" href="https://rsms.me/inter/" target="_blank" rel="noopener noreferrer">Inter</a> by Rasmus Andersson (SIL Open Font Licence).</li>
+            <li>Demo pieces: <i>Ode to Joy</i> by Ludwig van Beethoven and a five-finger warm-up, public-domain melodies in simple arrangements made for this app.</li>
+            <li>Talks to your piano through the browser's <a class="st-a" href="https://www.w3.org/TR/webmidi/" target="_blank" rel="noopener noreferrer">Web MIDI</a> standard. No account, no tracking: everything stays in your browser.</li>
+          </ul>
+        </div>
       </section>
     </div>
   </dialog>`;
@@ -80,8 +147,125 @@ function markup() {
 
 function mount(app) {
   const { settings } = app;
+  const dialog = $('settingsDialog');
   let installEvent = null; // Chrome's install offer, kept for the Install button (installing is optional)
   let about = null;
+  let page = 'piano';
+
+  function show(name) {
+    page = SECTIONS.some(([id]) => id === name) ? name : 'piano';
+    for (const s of document.querySelectorAll('[data-page]')) s.hidden = s.dataset.page !== page;
+    for (const [id] of SECTIONS) $('stNav-' + id).setAttribute('aria-current', id === page ? 'page' : 'false');
+    if ($('settingsMain').scrollTo) $('settingsMain').scrollTo(0, 0);
+  }
+  for (const [id] of SECTIONS) $('stNav-' + id).addEventListener('click', () => show(id));
+
+  // ---------- Guide and What's new ----------
+
+  $('guideBtn').addEventListener('click', () => {
+    if (dialog.open) dialog.close();
+    app.openGuide('guide', null, 'settings');
+  });
+  $('versionBtn').addEventListener('click', () => {
+    if (dialog.open) dialog.close();
+    app.openGuide('news', null, 'settings');
+  });
+
+  // ---------- Piano and sound ----------
+
+  $('deviceSelect').addEventListener('change', (e) => {
+    if (e.target.value) app.midi.select(e.target.value);
+  });
+  $('settingsRetry').addEventListener('click', () => app.midi.retry());
+  $('settingsHelp').addEventListener('click', () => {
+    dialog.close();
+    app.open('help');
+  });
+  const output = (id) => Promise.resolve(app.setOutput(id)).then(renderOutput);
+  $('setOutComputer').addEventListener('click', () => output(''));
+  $('setOutPiano').addEventListener('click', () => {
+    const outs = app.midi.outputs;
+    if (app.currentOutput() || !outs.length) return;
+    const word = String(app.midi.selectedName || '').toLowerCase().split(/\s+/)[0];
+    const pick = (word && outs.find((o) => o.name.toLowerCase().includes(word))) || outs.find((o) => !/wavetable|microsoft gs/i.test(o.name)) || outs[0];
+    output(pick.id);
+  });
+  $('setVolume').addEventListener('input', (e) => app.setSetting('volume', Number(e.target.value)));
+  $('setTestSound').addEventListener('click', () => app.testSound());
+
+  function renderOutput() {
+    const outs = app.midi.outputs;
+    const cur = app.currentOutput();
+    $('setOutComputer').setAttribute('aria-pressed', String(!cur));
+    $('setOutPiano').setAttribute('aria-pressed', String(!!cur));
+    $('setOutPiano').disabled = !outs.length;
+    $('setOutPiano').title = cur ? cur.name : outs.length ? '' : 'Connect your piano first';
+  }
+
+  function renderDevices() {
+    const midi = app.midi;
+    const sel = $('deviceSelect');
+    const connected = !app.midiOff && midi.status === 'connected';
+    $('settingsPianoText').textContent = app.midiOff ? 'Started without a piano' : connected ? `${midi.selectedName}, connected` : 'No piano connected';
+    if (app.midiOff) {
+      sel.replaceChildren(new Option('No piano (started without one)', ''));
+      sel.disabled = true;
+      return;
+    }
+    const inputs = midi.inputs.filter((i) => i.state === 'connected');
+    sel.replaceChildren(...(inputs.length ? inputs.map((i) => new Option(i.name, i.id)) : [new Option('No piano found', '')]));
+    if (inputs.length > 1) sel.append(new Option('All of them', app.MidiInput.ALL));
+    if (midi.selectedId) sel.value = midi.selectedId;
+    sel.disabled = !inputs.length;
+  }
+
+  // ---------- Practice, Screen, Playback ----------
+
+  const SWITCHES = {
+    strictChk: 'strict',
+    setMetroChk: 'metronome',
+    setEchoChk: 'echo',
+    setMineChk: 'listenMine',
+    namesChk: 'names',
+    fitChk: 'fit',
+    bgPlayChk: 'background',
+  };
+  for (const [id, key] of Object.entries(SWITCHES)) {
+    $(id).addEventListener('click', () => {
+      app.setSetting(key, !settings[key]);
+      sync();
+    });
+  }
+  const ahead = (d) => {
+    app.setSetting('lookahead', Math.max(1, Math.min(6, (Number(settings.lookahead) || 2) + d)));
+    sync();
+  };
+  $('aheadDown').addEventListener('click', () => ahead(-1));
+  $('aheadUp').addEventListener('click', () => ahead(1));
+  for (const v of LOOKS) {
+    $(LOOK_IDS[v]).addEventListener('click', () => {
+      app.setLook(v);
+      sync();
+    });
+  }
+
+  function sync() {
+    for (const [id, key] of Object.entries(SWITCHES)) $(id).setAttribute('aria-checked', String(!!settings[key]));
+    $('lookahead').textContent = settings.lookahead;
+    $('aheadDown').disabled = settings.lookahead <= 1;
+    $('aheadUp').disabled = settings.lookahead >= 6;
+    for (const v of LOOKS) $(LOOK_IDS[v]).setAttribute('aria-pressed', String((settings.look || 'auto') === v));
+    $('setVolume').value = settings.volume;
+    // the "new" mark: on What's new here, and a dot on the Settings buttons until it has been read
+    const fresh = settings.seenVersion !== app.VERSION;
+    $('versionBtn').classList.toggle('new', fresh);
+    for (const id of ['settingsBtn', 'homeSettings']) {
+      const b = $(id);
+      if (b && b.classList) b.classList.toggle('st-has-news', fresh);
+    }
+  }
+
+  // ---------- Use as an app ----------
 
   function renderInstall() {
     const btn = $('installBtn');
@@ -116,6 +300,8 @@ function mount(app) {
     renderInstall();
   });
 
+  // ---------- About ----------
+
   async function loadAbout() {
     try {
       const res = await fetch('brand/about.json', { cache: 'no-cache' });
@@ -131,10 +317,10 @@ function mount(app) {
     $('aboutRole').textContent = [a.role, 'Piano Practice'].filter(Boolean).join(' · ');
     if (a.bio) $('aboutBio').textContent = a.bio;
     const repo = (safeHref(a.repo, 'https:') || 'https://github.com/izored/piano-practice').replace(/\/+$/, '');
-    const link = (label, href, cls = 'small') => {
+    const link = (label, href, cls = 'pp-btn') => {
       if (!href) return null;
       const el = document.createElement('a');
-      el.className = 'btn ' + cls;
+      el.className = cls;
       el.href = href;
       el.textContent = label;
       if (!href.startsWith('mailto:')) (el.target = '_blank'), (el.rel = 'noopener noreferrer');
@@ -142,72 +328,35 @@ function mount(app) {
     };
     $('appHowTo').href = repo + '/blob/main/docs/GUIDE.md#use-it-as-an-app-optional';
     const site = safeHref(a.website, 'https:');
-    $('aboutLinks').replaceChildren(...[site && link(new URL(site).host, site), link('GitHub', repo)].filter(Boolean));
+    $('aboutLinks').replaceChildren(...[site && link(new URL(site).host, site), link('Code on GitHub', repo)].filter(Boolean));
     $('aboutActions').replaceChildren(...[
-      link('★ Star on GitHub', repo, 'small primary'),
-      link('Send feedback', safeHref(a.feedback, 'https:', 'mailto:')),
-      link('Report a problem', repo + '/issues/new'),
-      link('Sponsor', safeHref(a.sponsor, 'https:')),
-      link('Buy me a coffee', safeHref(a.coffee, 'https:')),
+      link('★ Star on GitHub', repo, 'pp-btn pp-btn--primary'),
+      link('Send feedback', safeHref(a.feedback, 'https:', 'mailto:'), 'pp-btn st-white'),
+      link('Report a problem', repo + '/issues/new', 'pp-btn st-white'),
+      link('Sponsor', safeHref(a.sponsor, 'https:'), 'pp-btn st-white'),
+      link('Buy me a coffee', safeHref(a.coffee, 'https:'), 'pp-btn st-white'),
     ].filter(Boolean));
     const lic = document.createElement('a');
+    lic.className = 'st-a';
     lic.href = repo + '/blob/main/LICENSE';
     lic.target = '_blank';
     lic.rel = 'noopener noreferrer';
     lic.textContent = 'Licence: ' + (a.license || 'GPL-3.0-or-later');
-    const news = document.createElement('a');
-    news.href = '#';
-    news.textContent = "What's new";
-    news.addEventListener('click', (e) => {
-      e.preventDefault();
-      $('settingsDialog').close();
-      app.openGuide('news');
-    });
-    $('aboutVersion').replaceChildren('Version ' + app.VERSION + ' · ', lic, ' · ', news);
+    $('aboutVersion').replaceChildren('Version ' + app.VERSION + ' · ', lic);
   }
 
-  async function open() {
-    $('bgPlayChk').checked = settings.background;
-    $('lookSelect').value = settings.look;
+  async function open(section) {
+    sync();
+    renderDevices();
+    renderOutput();
     renderInstall();
+    show(section || page);
     if (!about) await loadAbout();
     renderAbout();
-    if (!$('settingsDialog').open) $('settingsDialog').showModal();
+    if (!dialog.open) dialog.showModal();
   }
 
-  $('bgPlayChk').addEventListener('change', (e) => app.setSetting('background', e.target.checked));
-  $('lookSelect').addEventListener('change', (e) => app.setLook(e.target.value));
-  $('deviceSelect').addEventListener('change', (e) => {
-    if (e.target.value) app.midi.select(e.target.value);
-  });
-  $('strictChk').addEventListener('change', (e) => app.setSetting('strict', e.target.checked));
-  $('namesChk').addEventListener('change', (e) => app.setSetting('names', e.target.checked));
-  $('fitChk').addEventListener('change', (e) => app.setSetting('fit', e.target.checked));
-  $('lookahead').addEventListener('input', (e) => app.setSetting('lookahead', Number(e.target.value)));
-
-  function sync() {
-    $('strictChk').checked = settings.strict;
-    $('namesChk').checked = settings.names;
-    $('fitChk').checked = settings.fit;
-    $('lookahead').value = settings.lookahead;
-  }
-
-  function renderDevices() {
-    const midi = app.midi;
-    const sel = $('deviceSelect');
-    if (app.midiOff) {
-      sel.replaceChildren(new Option('No piano (started without one)', ''));
-      sel.disabled = true;
-      return;
-    }
-    const inputs = midi.inputs.filter((i) => i.state === 'connected');
-    sel.replaceChildren(...(inputs.length ? inputs.map((i) => new Option(i.name, i.id)) : [new Option('No piano found', '')]));
-    if (inputs.length > 1) sel.append(new Option('All of them', app.MidiInput.ALL));
-    if (midi.selectedId) sel.value = midi.selectedId;
-    sel.disabled = !inputs.length;
-  }
-
-  return { open, sync, midiChanged: renderDevices };
+  return { open, sync, midiChanged: renderDevices, outputsChanged: renderOutput };
 }
 
 export default { name: 'settings', kind: 'dialog', dialog: 'settingsDialog', markup, mount };

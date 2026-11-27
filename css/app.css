@@ -1,19 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The base of the page, and the older styles the screens not restyled yet still use.
-   Colours come from the design tokens (css/tokens.css); each screen has its own file in css/screens/. */
-:root {
-  --bg: var(--paper);
-  --panel: var(--paper);
-  --panel-2: var(--surface);
-  --hairline: var(--line);
-  --text: var(--ink);
-  --muted: var(--graphite);
-  --rh: var(--sky-deep);
-  --lh: var(--sun);
-  --ok: var(--sky-deep);
-  --bad: var(--signal-wrong);
-  --radius: var(--radius-md);
-}
+/* The base of the page: the body as one column that fits the window, plain form controls, and the
+   message and note shown over any screen. Everything else is in css/screens/ (one file per module),
+   on the design tokens (css/tokens.css) and the pp- components (css/components.css). */
 
 * { box-sizing: border-box; }
 
@@ -33,38 +21,17 @@ body {
 }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.muted { color: var(--muted); }
+.muted { color: var(--graphite); }
 [hidden] { display: none !important; }
 
-button, select, input[type="number"] {
-  font: inherit;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  padding: 6px 12px;
-  min-height: 36px;
-}
+button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-.pp-icon-btn, .pp-play { padding: 0; } /* the generic button padding above must not shrink the round buttons */
-button:hover, select:hover { border-color: var(--line-strong); }
-:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
-button.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 button:disabled { opacity: 0.45; cursor: default; }
-select { max-width: 280px; }
-input[type="number"] { width: 70px; padding: 6px 8px; }
-input[type="range"] { accent-color: var(--sky-deep); width: 140px; }
-input[type="checkbox"] { accent-color: var(--sky-deep); width: 18px; height: 18px; }
+:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
+input[type="range"] { accent-color: var(--sky); }
+code { font: 14px ui-monospace, Consolas, monospace; background: var(--surface); padding: 1px 5px; border-radius: 5px; }
 
-.check { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
-
-/* segmented control in the older dialogs */
-.seg { display: inline-flex; border: 1px solid var(--hairline); border-radius: var(--radius); overflow: hidden; }
-.seg button { border: 0; border-radius: 0; min-width: 72px; background: var(--panel-2); }
-.seg button + button { border-left: 1px solid var(--hairline); }
-.seg button[aria-pressed="true"] { font-weight: 700; background: var(--ink); color: var(--on-ink); }
-
-/* a message over the music, and the short note at the top (e.g. the pass summary) */
+/* a message over the music, and the short note at the top */
 .message, .drop-hint {
   position: fixed;
   left: 50%;
@@ -81,6 +48,7 @@ input[type="checkbox"] { accent-color: var(--sky-deep); width: 18px; height: 18p
   text-align: center;
   max-width: min(640px, 90vw);
 }
+.message { cursor: pointer; }
 .message small { display: block; margin-top: 6px; font: var(--type-body); color: var(--graphite); }
 .drop-hint { border: 2px dashed var(--sky); }
 .toast {
@@ -99,63 +67,4 @@ input[type="checkbox"] { accent-color: var(--sky-deep); width: 18px; height: 18p
   text-align: center;
 }
 
-dialog {
-  background: var(--paper);
-  color: var(--ink);
-  border: 0;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-panel);
-  padding: 0;
-  max-width: min(720px, 94vw);
-  max-height: 90vh;
-}
-dialog::backdrop { background: rgba(0, 0, 0, 0.32); }
-.dialog-body { padding: 20px 24px; }
-.dialog-body h2 { margin: 0 0 8px; font-size: 20px; }
-.dialog-body h3 { margin: 18px 0 6px; font-size: 15px; color: var(--muted); }
-.help-list li { margin-bottom: 8px; }
-.help-status { padding: 10px 12px; background: var(--panel-2); border-radius: var(--radius); }
-.mono { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px; margin: 0; white-space: pre-wrap; min-height: 2.5em; }
-code { font: 13px ui-monospace, Consolas, monospace; background: var(--surface); padding: 1px 5px; border-radius: 4px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-table.parts { width: 100%; border-collapse: collapse; margin: 10px 0; }
-table.parts th, table.parts td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
-table.parts th { color: var(--muted); font-weight: 500; font-size: 13px; }
-
-/* built-in docs */
-.guide-dialog { width: min(860px, 94vw); height: min(86vh, 900px); }
-.guide-dialog[open] { display: flex; flex-direction: column; }
-.guide-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--hairline); }
-.doc { overflow-y: auto; padding: 8px 26px 26px; line-height: 1.55; }
-.doc h2 { font-size: 22px; margin: 18px 0 8px; }
-.doc h3 { font-size: 17px; margin: 22px 0 6px; color: var(--text); }
-.doc h4 { font-size: 15px; margin: 16px 0 4px; color: var(--muted); }
-.doc a { color: var(--sky-deep); }
-.doc table { border-collapse: collapse; margin: 8px 0 14px; }
-.doc th, .doc td { border-bottom: 1px solid var(--hairline); padding: 5px 10px; text-align: left; vertical-align: top; }
-.doc pre { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
-.doc blockquote { margin: 8px 0; padding: 6px 14px; background: var(--panel-2); border-radius: 8px; color: var(--muted); }
-.doc img { max-width: 100%; border-radius: 8px; border: 1px solid var(--hairline); }
-
-/* settings */
-.settings-dialog { height: auto; max-height: min(88vh, 900px); }
-.settings-dialog .guide-head h2 { margin: 0; font-size: 20px; }
-.settings-body { padding-top: 14px; }
-.set-card { background: var(--panel-2); border: 1px solid var(--hairline); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
-.set-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
-.set-card p { margin: 8px 0; }
-.set-card ul { margin: 6px 0 2px; padding-left: 20px; }
-.set-card li { margin-bottom: 6px; }
-.set-card code { white-space: nowrap; }
-.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-a.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: var(--radius); border: 1px solid var(--hairline); background: var(--panel); color: var(--text); text-decoration: none; font-size: 14px; }
-a.btn:hover { border-color: var(--line-strong); }
-a.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
-.about-card .eyebrow { font: 600 12px ui-monospace, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.about-name { font-size: 22px; font-weight: 800; margin-top: 6px; }
-.about-role { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.about-bio { max-width: 62ch; }
-.about-support { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-.about-version { margin-top: 14px; font-size: 13px; }
-.about-version a { color: inherit; }
-.about-disclaimer { margin-top: 2px; font-size: 12px; }
+dialog { color: var(--ink); }

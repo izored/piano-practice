@@ -12,7 +12,6 @@ import { icon } from './icons.js';
 import { tokenColor, onThemeChange } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SOURCE = { mine: 'From your my-pieces folder', folder: 'Demo piece', imported: 'Opened in this browser', session: 'Opened for this session' };
 const PEDAL = { file: 'Pedal: as written', auto: 'Pedal: suggested', off: 'Pedal: none' };
 
@@ -29,9 +28,7 @@ function markup(app) {
       <button id="retryBtn" type="button" class="pp-btn pp-btn--outline" hidden>Look again</button>
       <div class="slot" id="slot-sound"></div>
       <div class="slot" id="slot-record"></div>
-      <button id="guideBtn" type="button" class="pp-icon-btn" aria-label="How to use Piano Practice" title="Guide">${icon('help')}</button>
-      <button id="versionBtn" type="button" class="pr-version" title="What's new">v${esc(app.VERSION)}</button>
-      <button id="settingsBtn" type="button" class="pp-icon-btn" aria-label="Settings" title="Settings">${icon('settings')}</button>
+      <button id="settingsBtn" type="button" class="pp-icon-btn st-news-dot" aria-label="Settings, the Guide and What's new" title="Settings, Guide, What's new">${icon('settings')}</button>
     </div>
   </header>
 
@@ -100,8 +97,7 @@ function markup(app) {
     <canvas id="keyboard" title="Click the keys to try it without a piano"></canvas>
   </footer>
 
-  <div id="message" class="message" hidden></div>
-  <div id="toast" class="toast" role="status" hidden></div>`;
+`;
 }
 
 function mount(app, shell) {
@@ -130,8 +126,6 @@ function mount(app, shell) {
   $('pdfBtn').addEventListener('click', () => app.openPdf());
   $('retryBtn').addEventListener('click', () => app.midi.retry());
   $('helpBtn').addEventListener('click', () => app.open('help'));
-  $('guideBtn').addEventListener('click', () => app.openGuide('guide'));
-  $('versionBtn').addEventListener('click', () => app.openGuide('news'));
   $('settingsBtn').addEventListener('click', () => app.open('settings'));
   $('pedalChip').addEventListener('click', () => app.open('sound'));
 
@@ -195,7 +189,6 @@ function mount(app, shell) {
     playIcon = want;
     $('backBtn').hidden = play;
     $('skipBtn').hidden = play;
-    $('versionBtn').classList.toggle('new', settings.seenVersion !== app.VERSION);
 
     if (piece) {
       const { from, to } = app.range();
@@ -290,6 +283,7 @@ function mount(app, shell) {
   function hideMessage() {
     $('message').hidden = true;
   }
+  $('message').addEventListener('click', hideMessage); // a message can always be put away
 
   let toastTimer = null;
   function toast(text, ms = 5000) {

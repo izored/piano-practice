@@ -178,7 +178,7 @@ const app = {
   },
   registerOffline: () => registerOffline(),
   isStandalone: () => isStandalone(),
-  openGuide: (tab, anchor) => shell.open('guide', tab, anchor),
+  openGuide: (tab, anchor, from) => shell.open('guide', tab, anchor, from),
   open: (name, ...args) => shell.open(name, ...args),
   show: (name) => shell.show(name),
   toast: (t, ms) => toast(t, ms),
@@ -540,7 +540,8 @@ function noteOn(pitch, time = performance.now(), velocity = 64, channel = 0) {
   }
   held.add(pitch);
   record({ time, type: 'on', pitch, velocity });
-  if (engine && !listen && !takePlay) engine.noteOn(pitch, time);
+  // only on Practice: a key pressed on Connect or Help to try the piano is not a slip in bar 1
+  if (engine && !listen && !takePlay && shell.current === 'practice') engine.noteOn(pitch, time);
 }
 
 function noteOff(pitch, time = performance.now(), channel = 0) {
@@ -1347,7 +1348,7 @@ async function start() {
   if (first) await openEntry(first);
   else showMessage('No pieces yet', 'Add a piece: open a MIDI file, or put .mid files in the my-pieces/ folder.');
   requestAnimationFrame(frame);
-  // ?open=settings | guide | news | help | home | connect
+  // ?open=settings | guide | news | help | home | connect | practice
   if (link.open === 'settings') shell.open('settings');
   else if (link.open === 'guide' || link.open === 'news') shell.open('guide', link.open);
   else if (link.open === 'help') shell.open('help');
