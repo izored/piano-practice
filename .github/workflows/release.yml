@@ -29,3 +29,13 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --title "Piano Practice $GITHUB_REF_NAME" --notes-file release-notes.md
           fi
+
+  # Announce the release to the profile changelog (dev.izo.red/changelog) in
+  # this same run. A release created here with GITHUB_TOKEN does not fire the
+  # `release: published` event, so a separate listener would never run.
+  notify:
+    needs: release
+    uses: ./.github/workflows/notify-changelog.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
