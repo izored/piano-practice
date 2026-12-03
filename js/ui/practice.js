@@ -227,7 +227,8 @@ function mount(app, shell) {
     if (listen) {
       const barNo = piece.bars[barIndexAt(piece.bars, Math.max(0, listen.engine.clock))].number;
       const down = listen.player.sustained;
-      const key = 'listen|' + barNo + '|' + down + '|' + listen.paused;
+      const again = !!listen.engine.options.loop; // a Listen you started, with Repeat on
+      const key = 'listen|' + barNo + '|' + down + '|' + listen.paused + '|' + again + '|' + listen.from;
       if (key === lastStatus) return;
       lastStatus = key;
       $('barNow').textContent = barNo;
@@ -237,8 +238,8 @@ function mount(app, shell) {
         $('progress').textContent = 'Esc stops listening.';
         return;
       }
-      $('nextNotes').innerHTML = `Listening to ${range}${down ? ' ' + ped : ''} <span class="muted">· ${app.sound.target === 'midi' ? 'on your piano' : 'on the speakers'}</span>`;
-      $('progress').textContent = 'Then it is your turn. Space pauses, Esc stops.';
+      $('nextNotes').innerHTML = `Listening to ${range}${again ? ' on repeat' : ''}${down ? ' ' + ped : ''} <span class="muted">· ${app.sound.target === 'midi' ? 'on your piano' : 'on the speakers'}</span>`;
+      $('progress').textContent = again ? 'It plays again and again until you stop it. Space pauses, Esc stops.' : 'Then it is your turn. Space pauses, Esc stops.';
       return;
     }
     const clock = Math.max(0, engine.clock - app.snapOffset);

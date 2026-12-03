@@ -230,8 +230,16 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(5);
   assert.match(byId('nextNotes').innerHTML, /Listening to bars? \d/);
   assert.equal(byId('listenBtnText').textContent, 'Stop');
+  assert.match(byId('nextNotes').innerHTML, /on repeat/, 'Repeat is on: a Listen you start goes round');
   frames(600); // 2 bars at 60 BPM = 8 s
+  assert.match(byId('nextNotes').innerHTML, /Listening to bars? \d/, 'still listening after a round');
+  key('l'); // Repeat off: this round is the last
+  frames(5);
+  assert.doesNotMatch(byId('nextNotes').innerHTML, /on repeat/);
+  frames(600);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'listen finished by itself');
+  key('l'); // Repeat on again
+  frames(2);
   assert.equal(byId('progress').textContent, before, 'back at the same note');
   key(' '); // Space in wait mode = listen
   frames(3);
@@ -255,6 +263,21 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key('Escape');
   frames(3);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/);
+  // choosing other bars while it repeats: it carries on with those
+  const [from0, to0] = [byId('fromBar').value, byId('toBar').value];
+  key(' ');
+  frames(3);
+  byId('fromBar').value = '3';
+  byId('toBar').value = '4';
+  byId('toBar').dispatch('change');
+  frames(3);
+  assert.match(byId('nextNotes').innerHTML, /Listening to bars 3–4 on repeat/);
+  key('Escape');
+  frames(3);
+  byId('fromBar').value = from0;
+  byId('toBar').value = to0;
+  byId('toBar').dispatch('change');
+  frames(3);
   // the Tempo panel: type a BPM past 100%, step it, tap it
   byId('bpmBtn').click();
   assert.equal(byId('tempoDialog').open, true);
@@ -351,8 +374,9 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   frames(3);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'stopped when hidden');
 
-  // background on: the Listen keeps going without animation frames and ends by itself
+  // background on: the Listen keeps going without animation frames and ends by itself (Repeat off: one round)
   byId('bgPlayChk').click(); // the switch: on
+  key('l');
   key('h');
   frames(3);
   assert.match(byId('nextNotes').innerHTML, /Listening/);
@@ -364,5 +388,6 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   show();
   frames(3);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/, 'the Listen played to its end in the background');
+  key('l'); // Repeat on again
   assert.equal(errors.length, 0, errors.map((e) => e.stack || e).join('\n'));
 });

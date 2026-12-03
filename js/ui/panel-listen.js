@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Listen first: hear this phrase, the bars you chose or the whole piece, only your hand or both, and
-// having it played before each round. Opened from "Listen first" next to the piece title.
+// having it played before each round. With Repeat on (Choose bars), it plays again and again until you stop it. Opened from "Listen first" next to the piece title.
 import { barIndexAt } from '../piece.js';
 import { icon } from './icons.js';
 
@@ -58,7 +58,10 @@ function mount(app, shell) {
     $(WHAT[0][2] + 'Sub').textContent = bar === next ? `Bar ${bar}` : `Bars ${bar} and ${next}`;
     $(WHAT[1][2] + 'Sub').textContent = from === to ? `Bar ${from}` : `Bars ${from} to ${to}`;
     $(WHAT[2][2] + 'Sub').textContent = `${piece.bars.length} bars, at ${Math.round(s.tempo)}% speed`;
-    $('listenNote').textContent = `Hear it ${app.sound.target === 'midi' ? 'on your piano' : 'on this computer'}, then carry on from bar ${bar}.`;
+    const where = app.sound.target === 'midi' ? 'on your piano' : 'on this computer';
+    $('listenNote').textContent = s.loop
+      ? `Hear it ${where}, again and again until you stop it (Esc or H). Then carry on from bar ${bar}.`
+      : `Hear it ${where} once, then carry on from bar ${bar}.`;
   }
 
   function sync() {

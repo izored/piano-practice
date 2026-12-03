@@ -22,7 +22,7 @@ Learning goes faster in small steps: hear it, play one hand slowly, add the othe
 
 1. **Choose 2 to 4 bars** in *Bars* in the dock (or click a bar in the strip, drag to choose several). They repeat until you choose others.
 2. **Hear it first.** Press **Listen first** (or `H`). Set *Sound* to *My piano* and the piano plays it with its own sound,
-   while the notes fall and the keys light up. When it ends you are back exactly where you were.
+   while the notes fall and the keys light up. It repeats until you stop it (`Esc`), then you are back exactly where you were.
 3. **One hand, slowly, in Learn.** Choose *Right*, speed 50-60%. The music waits at every note until you play it.
 4. **Let the app play the other hand.** Turn on *The other hand plays along* in *Sound*: you play the right hand, the app plays the left.
    Then swap.
@@ -79,6 +79,10 @@ Press **Listen first** or `H` to hear (in Learn, the play button and `Space` pla
 
 Turn on *Only my hand* to hear just the hand you are practising. It plays at your practice tempo on the *Sound* output.
 Press `Space` or play to pause it and again to carry on from the same note; `H` or `Esc` stops it. Afterwards you continue at the same note (Learn), or the round starts again (Play in time).
+
+**On repeat.** With *Repeat until I choose others* on (in *Bars*, or `L`), a Listen plays again and again until you stop it:
+hear a piece for as long as you like before you play it. Choose other bars while it plays and it carries on with those.
+Turn Repeat off to hear it once. *Hear it first* always plays once, then it is your turn.
 
 ## Tempo and metronome
 

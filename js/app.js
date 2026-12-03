@@ -385,7 +385,7 @@ function makeEngine() {
     });
     engine.on('loop', () => {
       snapOffset = 0;
-      if (settings.echo) startListen('range');
+      if (settings.echo) startListen('range', null, true);
     });
     engine.on('done', () => showMessage('End of these bars', 'Press R or Start again to go again.'));
   }
@@ -510,6 +510,8 @@ function flushPlayedBars() {
 }
 
 function setRange(from, to, loop) {
+  // listening to the bars you chose, on repeat: it carries on with the bars you choose now
+  const again = !!listen && listen.repeatable && !listen.paused && listen.engine.options.loop && (listen.what === 'range' || listen.what === 'rest');
   pieceCfg.from = Math.min(from, to);
   pieceCfg.to = Math.max(from, to);
   if (loop && !settings.loop) {
@@ -517,6 +519,7 @@ function setRange(from, to, loop) {
     saveSettings();
   }
   configure();
+  if (again) startListen('range');
 }
 
 function applyKeyRange() {
@@ -740,6 +743,7 @@ function setLoop(on) {
     engine.setLoop(on);
     if (on && !isPlay()) hideMessage();
   }
+  if (listen && listen.repeatable) listen.engine.setLoop(on); // a Listen you started repeats, or ends at the end of this round
   syncControls();
 }
 
@@ -751,8 +755,11 @@ function setLoop(on) {
  * what: 'phrase' (the current bar and the next), 'range' (the loop range), 'piece', or 'rest' (from the bar you are in
  *       to the end of the bars you chose: what the play button does in Learn).
  * then: 'start' = start the play-along pass afterwards (hear-it-first flow).
+ * A Listen you start yourself repeats while "Repeat until I choose others" is on, until you stop it (Esc, H):
+ * to hear a piece for as long as you like. 'rest' goes round the bars you chose. The Listens the app plays
+ * before your turn (Hear it first: `then`, or `echo` in Learn) play once.
  */
-function startListen(what = settings.listenWhat, then = null) {
+function startListen(what = settings.listenWhat, then = null, echo = false) {
   if (!piece || !engine) return;
   if (listen) stopListen();
   stopTake();
@@ -767,23 +774,33 @@ function startListen(what = settings.listenWhat, then = null) {
   else if (what === 'rest') [from, to] = [here, engine.options.toBar];
   else [from, to] = [here, Math.min(n, here + 1)];
   const hands = settings.listenMine ? handsSet() : new Set([RIGHT, LEFT]);
+  const repeatable = !then && !echo;
+  const loopFrom = what === 'rest' ? engine.options.fromBar : from; // round the bars you chose, from here
   const le = new PlayAlongEngine(piece, { score: false });
-  le.configure({ hands, fromBar: from, toBar: to, loop: false, tempo: settings.tempo / 100, countIn: 0 });
-  if (!le.expected.length) {
+  le.configure({ hands, fromBar: loopFrom, toBar: to, loop: repeatable && settings.loop, tempo: settings.tempo / 100, countIn: 0 });
+  const startTick = piece.bars[from - 1].startTick;
+  let first = le.expected.find((x) => x.startTick >= startTick);
+  let from0 = startTick;
+  if (!first && le.options.loop && le.expected.length) [first, from0] = [le.expected[0], le.rangeStart]; // nothing left here: from the top
+  if (!first) {
     toast(`Nothing to hear in ${from === to ? `bar ${from}` : `bars ${from}–${to}`}.`);
     return;
   }
   if (isPlay()) engine.pause();
   stopSound();
   // start just before the first note rather than on a silent bar
-  le.clock = Math.max(le.rangeStart, le.expected[0].startTick - piece.ppq / 2);
+  le.clock = Math.max(from0, first.startTick - piece.ppq / 2);
   const player = new NotePlayer(sound);
   player.setNotes(le.expected);
   player.setPedal(pedalEventsIn(pedalInfo.events, le.rangeStart, le.rangeEnd));
+  player.seek(le.clock); // the pedal as it is there; earlier notes of a 'rest' round are not played
   le.on('done', () => stopListen(true));
+  le.on('loop', () => {
+    if (listen && listen.engine === le) listen.from = le.options.fromBar; // the next round is the whole range
+  });
   le.start();
   hideMessage();
-  listen = { engine: le, player, from, to, then, paused: false };
+  listen = { engine: le, player, from, to, then, paused: false, what, repeatable };
   syncControls();
 }
 
@@ -1031,7 +1048,7 @@ function metronome(from) {
     let c = nextClick(piece.bars, pass, t, opts);
     let key;
     if (c) key = `${e.loopCount}:${c.tick}`;
-    else if (e.options.loop && e.score) {
+    else if (e.options.loop) {
       // the loop point is beat 1 of the next count-in
       c = { tick: e.rangeEnd, level: 2, countIn: true };
       key = `${e.loopCount + 1}:${e.rangeStart - e.countInTicks}`;
@@ -1233,7 +1250,7 @@ function restart() {
     showMessage('Play in time', 'Press Space or play. One bar of clicks counts you in.');
   } else if (engine.steps.length) {
     hideMessage();
-    if (settings.echo) startListen('range');
+    if (settings.echo) startListen('range', null, true);
   }
   syncControls();
 }
