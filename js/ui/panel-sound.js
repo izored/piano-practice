@@ -37,7 +37,7 @@ function markup() {
         <button id="accompChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="accompText"></button>
       </div>
       <div class="pp-row">
-        <label id="metroText" for="metroChk">Click on every beat<span class="pp-row__sub">While you play in time (M)</span></label>
+        <label id="metroText" for="metroChk">Click on every beat<span class="pp-row__sub">When the music plays in time, and when you listen (M)</span></label>
         <button id="metroChk" type="button" class="pp-switch" role="switch" aria-checked="false" aria-labelledby="metroText"></button>
       </div>
     </div>

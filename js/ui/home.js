@@ -141,7 +141,7 @@ function mount(app) {
     const { from, to } = app.range();
     const bars = from === 1 && to === piece.bars.length ? `all ${piece.bars.length} bars` : from === to ? `bar ${from}` : `bars ${from} to ${to}`;
     $('homeTitle').textContent = e.title || e.name;
-    $('homeDetail').textContent = [e.by || SOURCE[e.source], bars, HANDS[app.settings.hands], `${app.settings.tempo}% speed`].filter(Boolean).join(' · ');
+    $('homeDetail').textContent = [e.by || SOURCE[e.source], bars, HANDS[app.settings.hands], `${Math.round(app.settings.tempo)}% speed`].filter(Boolean).join(' · ');
   }
 
   function renderWorth() {
@@ -191,7 +191,7 @@ function mount(app) {
       const current = app.entry && app.entry.id === p.id;
       if (current) b.setAttribute('aria-current', 'true');
       const cfg = (store && store.get('pp.piece.' + p.id, null)) || {};
-      const meta = current && app.piece ? `Bars ${app.range().from}–${app.range().to} · ${app.settings.tempo}%` : cfg.from ? `Bars ${cfg.from}–${cfg.to}` : 'Not started';
+      const meta = current && app.piece ? `Bars ${app.range().from}–${app.range().to} · ${Math.round(app.settings.tempo)}%` : cfg.from ? `Bars ${cfg.from}–${cfg.to}` : 'Not started';
       b.innerHTML = `<span class="hm-piece__tile" aria-hidden="true">${icon('piano', { size: 28 })}</span><span class="hm-piece__text"><span class="hm-piece__name"></span><span class="hm-piece__sub"></span></span><span class="hm-piece__meta"></span>${icon('open', { size: 20 })}`;
       const [name, sub, metaEl] = [b.querySelector('.hm-piece__name'), b.querySelector('.hm-piece__sub'), b.querySelector('.hm-piece__meta')];
       if (name) name.textContent = p.source === 'session' ? p.name + ' (this session)' : p.title || p.name;

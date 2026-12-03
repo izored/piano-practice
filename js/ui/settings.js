@@ -72,7 +72,7 @@ function markup() {
         <h2 class="st-h2">Practice</h2>
         <div class="pp-group">
           ${sw('strictChk', 'A wrong key stops the chord', 'A wrong key you are still holding keeps the chord from counting')}
-          ${sw('setMetroChk', 'Click on every beat', 'In Play in time; the first beat of each bar is louder')}
+          ${sw('setMetroChk', 'Click on every beat', 'In Play in time and when you listen; the first beat of each bar is louder')}
           ${sw('setMineChk', 'Listen to only my hand', 'Listen first plays just the hand you practise')}
         </div>
       </section>

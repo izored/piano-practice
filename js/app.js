@@ -5,6 +5,7 @@
 import { loadPiece, barIndexAt, RIGHT, LEFT } from './piece.js';
 import { WaitEngine } from './wait-mode.js';
 import { PlayAlongEngine } from './play-along.js';
+import { clampSpeed, stepSpeed, referenceTempo, speedForBpm, nextClick, SPEED_MIN, SPEED_MAX } from './tempo.js';
 import { MidiInput } from './midi-input.js';
 import { KeyLayout, drawKeyboard, COLORS } from './keyboard.js';
 import { drawWaterfall } from './waterfall.js';
@@ -26,6 +27,7 @@ import practice from './ui/practice.js';
 import panelBars from './ui/panel-bars.js';
 import panelListen from './ui/panel-listen.js';
 import panelSound from './ui/panel-sound.js';
+import panelTempo from './ui/panel-tempo.js';
 import panelRecord from './ui/panel-record.js';
 import panelPass from './ui/panel-pass.js';
 import panelAdd from './ui/panel-add.js';
@@ -35,7 +37,7 @@ import guide from './ui/guide.js';
 
 const DEFAULTS = {
   mode: 'wait', hands: 'R', tempo: 60, loop: true, strict: true, names: true, fit: false, lookahead: 2,
-  metronome: false, accomp: false, volume: 80, outputName: null, device: null, piece: null, sheet: true,
+  metronome: false, metroSub: false, accomp: false, volume: 80, outputName: null, device: null, piece: null, sheet: true,
   listenWhat: 'phrase', listenMine: false, echo: false, background: false, look: 'auto',
 };
 const firstRun = store.get('pp.settings', null) == null; // nothing saved yet: start on Connect your piano
@@ -97,7 +99,7 @@ let takePlay = null; // playing the take back: { t0, idx }
 
 // ---------- the interface ----------
 
-const shell = new Shell([connect, help, home, practice, panelBars, panelListen, panelSound, panelRecord, panelPass, panelAdd, panelHands, settingsPanel, guide]);
+const shell = new Shell([connect, help, home, practice, panelBars, panelListen, panelSound, panelTempo, panelRecord, panelPass, panelAdd, panelHands, settingsPanel, guide]);
 const ui = shell.ui;
 const syncControls = () => shell.call('sync');
 const renderBars = () => shell.call('barsChanged');
@@ -139,6 +141,10 @@ const app = {
   setHands: (h) => setHands(h),
   setMode: (m) => setMode(m),
   setTempo: (pct) => setTempo(pct),
+  stepTempo: (dir) => setTempo(stepSpeed(settings.tempo, dir)),
+  setBpm: (bpm) => setBpm(bpm),
+  tempoRef: () => tempoRef(),
+  lastClick: (now) => lastClick(now),
   setRange: (from, to, loop) => setRange(from, to, loop),
   allBars: () => piece && setRange(1, piece.bars.length),
   setLoop: (on) => setLoop(on),
@@ -983,9 +989,15 @@ function testSound() {
 }
 
 // metronome: clicks scheduled slightly ahead on the audio clock so they land exactly on the beat
-// (not on the next animation frame). Always on during the count-in.
+// (not on the next animation frame). Where they fall comes from js/tempo.js: on every beat of the score
+// (beat 1 of a bar louder, the in-between notes softer if you want them), turned into seconds through the
+// file's tempo map at your speed, so the click follows the tempo changes of the piece.
+// They play in Play in time (always during the count-in) and during a Listen.
 const beatsScheduled = new Set();
+let metroEngine = null; // the engine the scheduled clicks belong to
+let metroAt = { clock: 0, loop: 0 }; // where it was at the last frame
 const LOOKAHEAD = 0.12; // seconds
+const clickLog = []; // { at: performance.now() when it sounds, level } for the beat light
 
 /** Audio output delay plus about one frame of display delay, in ms (subtracted from key presses). */
 function latencyMs() {
@@ -994,44 +1006,55 @@ function latencyMs() {
   return Math.min(80, Math.round(audio * 1000 + 12));
 }
 
-/** The next beat at or after `tick` in play-along: { tick, accent, key }. */
-function nextBeat(tick) {
-  const e = engine;
-  const first = piece.bars[e.options.fromBar - 1];
-  if (tick < e.rangeStart) {
-    const base = e.rangeStart - e.countInTicks;
-    const k = Math.max(0, Math.ceil((tick - base) / first.beatTicks - 1e-6));
-    const t = base + k * first.beatTicks;
-    if (t < e.rangeStart) return { tick: t, accent: k === 0, key: `${e.loopCount}:c${k}`, countIn: true };
-    return { tick: e.rangeStart, accent: true, key: `${e.loopCount}:${e.rangeStart}`, countIn: false };
-  }
-  if (tick >= e.rangeEnd) return null;
-  const bar = piece.bars[barIndexAt(piece.bars, tick)];
-  const k = Math.ceil((tick - bar.startTick) / bar.beatTicks - 1e-6);
-  let t = bar.startTick + k * bar.beatTicks;
-  let accent = k === 0;
-  if (t >= bar.endTick) (t = bar.endTick), (accent = true);
-  if (t >= e.rangeEnd) {
-    // the loop point is beat 1 of the next count-in
-    if (!e.options.loop) return null;
-    return { tick: t, accent: true, key: `${e.loopCount + 1}:c0`, countIn: true };
-  }
-  return { tick: t, accent, key: `${e.loopCount}:${t}`, countIn: false };
+/** The engine whose clicks sound now: a Listen that plays, or a running Play in time pass. */
+function clickingEngine() {
+  if (listen) return listen.paused || !settings.metronome ? null : listen.engine;
+  if (!isPlay() || !engine || engine.paused || engine.done) return null;
+  return engine;
 }
 
-function metronome(from = engine && engine.clock) {
-  if (!isPlay() || !engine || engine.paused || engine.done || listen) {
-    beatsScheduled.clear();
-    return;
+/** Schedule every click due in the next LOOKAHEAD seconds, from the tick the engine was at a frame ago. */
+function metronome(from) {
+  const e = clickingEngine();
+  const fresh = e !== metroEngine;
+  // another engine, or a jump back (not a loop): the clicks from here on are new
+  if (fresh || (e && e.clock + 1 < metroAt.clock && e.loopCount === metroAt.loop)) beatsScheduled.clear();
+  metroEngine = e;
+  if (!e) return;
+  metroAt = { clock: e.clock, loop: e.loopCount };
+  const pass = { rangeStart: e.rangeStart, rangeEnd: e.rangeEnd, countInTicks: e.countInTicks, fromBar: e.options.fromBar };
+  const opts = { subdivide: !!settings.metroSub };
+  // from where it was a frame ago (clicks crossed during the frame), but never more than 0.25 s back: after a
+  // jump forward (skip a bar in a Listen) the clicks it jumped over are not played all at once
+  let t = fresh ? e.clock : Math.max(Math.min(from, e.clock), e.clock - e.tps() * 0.25);
+  for (let guard = 0; guard < 64; guard++) {
+    let c = nextClick(piece.bars, pass, t, opts);
+    let key;
+    if (c) key = `${e.loopCount}:${c.tick}`;
+    else if (e.options.loop && e.score) {
+      // the loop point is beat 1 of the next count-in
+      c = { tick: e.rangeEnd, level: 2, countIn: true };
+      key = `${e.loopCount + 1}:${e.rangeStart - e.countInTicks}`;
+    } else return;
+    if (!c.countIn && !settings.metronome) return;
+    const inSec = e.realSec(e.clock, c.tick);
+    if (inSec > LOOKAHEAD) return;
+    if (!beatsScheduled.has(key)) {
+      beatsScheduled.add(key);
+      if (beatsScheduled.size > 256) beatsScheduled.delete(beatsScheduled.values().next().value);
+      sound.clickAt(Math.max(0, inSec), c.level);
+      clickLog.push({ at: performance.now() + Math.max(0, inSec) * 1000 + latencyMs(), level: c.level });
+      if (clickLog.length > 16) clickLog.shift();
+    }
+    if (c.tick >= e.rangeEnd) return;
+    t = c.tick + 1;
   }
-  const b = nextBeat(Math.min(from, engine.clock));
-  if (!b || beatsScheduled.has(b.key)) return;
-  if (!b.countIn && !settings.metronome) return;
-  const inSec = (b.tick - engine.clock) / engine.tps();
-  if (inSec > LOOKAHEAD) return;
-  beatsScheduled.add(b.key);
-  if (beatsScheduled.size > 64) beatsScheduled.delete(beatsScheduled.values().next().value);
-  sound.clickAt(Math.max(0, inSec), b.accent);
+}
+
+/** The last click heard by `now` (performance.now()): { at, level }, or null. */
+function lastClick(now) {
+  for (let i = clickLog.length - 1; i >= 0; i--) if (clickLog[i].at <= now) return clickLog[i];
+  return null;
 }
 
 // ---------- drawing ----------
@@ -1043,7 +1066,9 @@ function tick(now, maxDt = 0.1) {
   lastFrame = now;
   if (listen) {
     const l = listen;
+    const before = l.engine.clock;
     l.engine.update(dt, now);
+    metronome(before);
     l.player.update(l.engine.clock, now, { tempoMap: piece.tempoMap, tempo: settings.tempo / 100, maxLag: piece.ppq / 4 });
     if (listen) shell.call('barCursor', piece.bars[barIndexAt(piece.bars, Math.max(0, l.engine.clock))].number);
   } else if (engine) {
@@ -1139,12 +1164,30 @@ function setMode(m) {
   makeEngine();
 }
 
+/** The practice speed in percent (30-300%): it multiplies every tempo of the file, so tempo changes keep their shape. */
 function setTempo(pct) {
-  settings.tempo = clamp(pct, 30, 100);
+  settings.tempo = clampSpeed(pct);
   saveSettings();
   if (engine) engine.setTempo(settings.tempo / 100);
   if (listen) listen.engine.setTempo(settings.tempo / 100); // a Listen follows the speed at once too
   syncControls();
+}
+
+/** Set the speed so the bars you practise go at `bpm` beats a minute (their middle tempo, see js/tempo.js). */
+function setBpm(bpm) {
+  const ref = tempoRef();
+  if (ref && Number(bpm) > 0) setTempo(speedForBpm(bpm, ref));
+  else syncControls();
+}
+
+let refCache = { key: '', ref: null };
+/** What 100% means for the bars you practise: their middle tempo and their beat (see js/tempo.js). */
+function tempoRef() {
+  if (!piece) return null;
+  const { from, to } = app.range();
+  const key = `${entry && entry.id}|${piece.notes.length}|${from}|${to}`;
+  if (refCache.key !== key || refCache.piece !== piece) refCache = { key, piece, ref: referenceTempo(piece, from, to) };
+  return refCache.ref;
 }
 
 /**
@@ -1360,7 +1403,7 @@ function linkOptions() {
   const o = {};
   if (q.get('hands') && ['R', 'L', 'RL'].includes(q.get('hands').toUpperCase())) o.hands = q.get('hands').toUpperCase();
   if (q.get('mode') && ['wait', 'play'].includes(q.get('mode'))) o.mode = q.get('mode');
-  if (q.get('tempo') && Number(q.get('tempo')) >= 30) o.tempo = clamp(Math.round(Number(q.get('tempo')) / 5) * 5, 30, 100);
+  if (q.get('tempo') && Number(q.get('tempo')) >= SPEED_MIN) o.tempo = clamp(Math.round(Number(q.get('tempo'))), SPEED_MIN, SPEED_MAX);
   const pedal = ['file', 'auto', 'off'].includes(q.get('pedal')) ? q.get('pedal') : null;
   return { settings: o, piece: q.get('piece'), from: Number(q.get('from')) || null, to: Number(q.get('to')) || null, pedal, nomidi: q.has('nomidi'), open: q.get('open') };
 }

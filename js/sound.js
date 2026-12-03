@@ -101,21 +101,27 @@ export class Synth {
     this.clickAt(0, accent);
   }
 
-  /** A metronome click `inSec` seconds from now, scheduled on the audio clock (no frame jitter). */
-  clickAt(inSec, accent = false) {
+  /**
+   * A metronome click `inSec` seconds from now, scheduled on the audio clock (no frame jitter).
+   * level: 2 = beat 1 of a bar (high and loud), 1 = a beat, 0 = a note in between (low and soft).
+   * true / false still mean beat 1 / a beat.
+   */
+  clickAt(inSec, level = 1) {
     const ctx = this.ensure();
     if (!ctx || ctx.state !== 'running') return;
+    const lv = level === true ? 2 : level === false ? 1 : level;
+    const [freq, gain, len] = lv >= 2 ? [1760, 0.5, 0.05] : lv === 1 ? [1175, 0.3, 0.05] : [880, 0.12, 0.035];
     const t = ctx.currentTime + Math.max(0, inSec);
     const o = ctx.createOscillator();
     o.type = 'sine';
-    o.frequency.value = accent ? 1760 : 1175;
+    o.frequency.value = freq;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(accent ? 0.5 : 0.3, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    g.gain.linearRampToValueAtTime(gain, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g).connect(this.ctx.destination);
     o.start(t);
-    o.stop(t + 0.06);
+    o.stop(t + len + 0.01);
   }
 }
 
@@ -282,8 +288,8 @@ export class Sound {
     this.synth.click(accent);
   }
 
-  clickAt(inSec, accent) {
-    this.synth.clickAt(inSec, accent);
+  clickAt(inSec, level) {
+    this.synth.clickAt(inSec, level);
   }
 
   /**

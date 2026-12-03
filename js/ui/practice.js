@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Practice screen (Music Stand): the top bar (Home, the mode, the piano status, Sound, Record, Settings),
 // the piece title with Listen first and the view switch, the sheet music or the falling notes, what to play
-// now, the bar strip, the dock (Hands, start again, play, skip, speed, bars) and the keyboard, plus the
+// now, the bar strip, the dock (Hands, start again, play, skip, speed, metronome and BPM, bars) and the keyboard, plus the
 // keyboard shortcuts. The panels put their buttons in the slots left here (<div class="slot" id="slot-…">).
 import { noteName, barIndexAt, RIGHT, LEFT } from '../piece.js';
 import { barSummary, barScore, scoreStep } from '../stats.js';
@@ -10,6 +10,7 @@ import { setSheetColors } from '../notation-view.js';
 import { STATUS_TEXT } from './connect.js';
 import { icon } from './icons.js';
 import { tokenColor, onThemeChange } from './theme.js';
+import { bpmAtSpeed, speedText, SPEED_MIN, SPEED_MAX } from '../tempo.js';
 
 const $ = (id) => document.getElementById(id);
 const SOURCE = { mine: 'From your my-pieces folder', folder: 'Demo piece', imported: 'Opened in this browser', session: 'Opened for this session' };
@@ -85,6 +86,7 @@ function markup(app) {
         <div class="pp-stepper__value" id="tempoValue"><span id="tempoLabel" class="pp-stepper__num">60%</span><span class="pp-stepper__unit">speed</span></div>
         <button id="fasterBtn" type="button" class="pp-icon-btn" aria-label="Faster" title="Faster (])">${icon('faster')}</button>
       </div>
+      <div class="slot" id="slot-tempo"></div>
       <span class="pp-dock__sep" aria-hidden="true"></span>
       <div class="slot" id="slot-bars"></div>
     </div>
@@ -150,8 +152,8 @@ function mount(app, shell) {
 
   for (const b of document.querySelectorAll('[data-hands]')) b.addEventListener('click', () => app.setHands(b.dataset.hands));
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => app.setMode(b.dataset.mode));
-  $('slowerBtn').addEventListener('click', () => app.setTempo(settings.tempo - 5));
-  $('fasterBtn').addEventListener('click', () => app.setTempo(settings.tempo + 5));
+  $('slowerBtn').addEventListener('click', () => app.stepTempo(-1));
+  $('fasterBtn').addEventListener('click', () => app.stepTempo(1));
   // the big button does what Space does: Play in time starts / pauses; Learn plays this phrase for you
   const transport = () => {
     if (app.listen) app.listen.paused ? app.resumeListen() : app.pauseListen(); // H or Esc stops it
@@ -172,11 +174,12 @@ function mount(app, shell) {
     const engine = app.engine;
     for (const b of document.querySelectorAll('[data-hands]')) b.setAttribute('aria-pressed', String(b.dataset.hands === settings.hands));
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === settings.mode));
-    const bpm = piece ? Math.round((piece.tempoMap.mainBpm(piece.endTick) * settings.tempo) / 100) : null;
-    $('tempoLabel').textContent = `${settings.tempo}%`;
-    $('tempoValue').title = bpm ? `${bpm} beats a minute` : '';
-    $('slowerBtn').disabled = settings.tempo <= 30;
-    $('fasterBtn').disabled = settings.tempo >= 100;
+    const ref = app.tempoRef();
+    const bpm = ref ? Math.round(bpmAtSpeed(ref, settings.tempo)) : null;
+    $('tempoLabel').textContent = speedText(settings.tempo);
+    $('tempoValue').title = bpm ? `${bpm} beats a minute. 100% is the tempo in the file` : '';
+    $('slowerBtn').disabled = settings.tempo <= SPEED_MIN;
+    $('fasterBtn').disabled = settings.tempo >= SPEED_MAX;
 
     // one view at a time: the sheet music, or the falling notes when there is no sheet
     const canSheet = app.sheet.available;
@@ -450,8 +453,8 @@ function mount(app, shell) {
     else if (k === 'p' || k === 'P') app.setMode('play');
     else if (k === 'l' || k === 'L') app.setLoop(!settings.loop);
     else if (k === 'm' || k === 'M') app.setSetting('metronome', !settings.metronome);
-    else if (k === '[' || k === '-') app.setTempo(settings.tempo - 5);
-    else if (k === ']' || k === '+' || k === '=') app.setTempo(settings.tempo + 5);
+    else if (k === '[' || k === '-') app.stepTempo(-1);
+    else if (k === ']' || k === '+' || k === '=') app.stepTempo(1);
     else return;
     e.preventDefault();
   });

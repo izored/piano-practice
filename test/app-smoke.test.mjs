@@ -186,7 +186,13 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   assert.match(byId('barStrip').children[0].className, /\bs4\b/, 'strip shows bar 1 as weak');
   assert.ok(byId('suggest').children.some((c) => /Bar/.test(c.textContent)), 'suggests a loop');
   key('m'); // metronome on
-  frames(100);
+  assert.equal(byId('metroBtn').getAttribute('aria-pressed'), 'true', 'the click in the dock shows it is on');
+  const lights = new Set();
+  for (let i = 0; i < 100; i++) {
+    frames(1);
+    lights.add(byId('beatLight').dataset.lit);
+  }
+  assert.ok(lights.has('one') && lights.has('beat'), `the beat light blinks on beat 1 and the other beats (${[...lights]})`);
   key(' '); // pause
   key('[');
   key(']');
@@ -249,6 +255,37 @@ test('app boots, loads a demo piece and survives wait mode, play-along and key p
   key('Escape');
   frames(3);
   assert.doesNotMatch(byId('nextNotes').innerHTML, /Listening/);
+  // the Tempo panel: type a BPM past 100%, step it, tap it
+  byId('bpmBtn').click();
+  assert.equal(byId('tempoDialog').open, true);
+  byId('bpmInput').value = '150';
+  byId('bpmInput').dispatch('change');
+  assert.equal(byId('bpmLabel').textContent, '150');
+  assert.equal(byId('tempoLabel').textContent, '167%', 'the warm-up is at 90 in its file: 150 bpm is 167%');
+  byId('bpmUp').click();
+  assert.equal(byId('bpmLabel').textContent, '151');
+  key(']'); // the speed steps to the next multiple of 5
+  assert.equal(byId('tempoLabel').textContent, '170%');
+  assert.equal(byId('bpmLabel').textContent, '153');
+  for (const t of [0, 500, 1000, 1500]) byId('tapBtn').dispatch('pointerdown', { button: 0, timeStamp: 5000 + t });
+  assert.equal(byId('bpmLabel').textContent, '120', 'tapped every 500 ms');
+  assert.match(byId('tapBtn').textContent, /120 beats a minute/);
+  assert.match(byId('tpBeat').textContent, /quarter note/);
+  byId('tpSubChk').click(); // the eighths in between too
+  key('p');
+  key(' ');
+  frames(200);
+  key(' ');
+  byId('tpSubChk').click();
+  byId('bpmInput').value = '1000';
+  byId('bpmInput').dispatch('change');
+  assert.equal(byId('tempoLabel').textContent, '300%', 'no faster than 300%');
+  byId('bpmInput').value = '54';
+  byId('bpmInput').dispatch('change');
+  assert.equal(byId('tempoLabel').textContent, '60%');
+  byId('tempoDialog').close();
+  key('w');
+  frames(5);
   // hear-before-each-pass in play-along
   byId('echoChk').click(); // Play it for me before each round: on
   key('p');

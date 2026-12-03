@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Tempo and metronome (js/ui/panel-tempo.js): the click and the BPM in the dock, and the Tempo panel. */
+
+/* the dock: click on / off with the beat light, then the BPM that opens the panel */
+.tp-dock { display: inline-flex; align-items: center; gap: var(--space-1); }
+.tp-metro { position: relative; background: var(--mist); }
+.tp-metro[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.tp-light { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: transparent; transition: background-color 60ms linear; }
+.tp-light[data-lit="one"] { background: var(--sky); }
+.tp-light[data-lit="beat"] { background: var(--on-ink); box-shadow: 0 0 0 1px var(--ink); }
+.tp-metro[aria-pressed="false"] .tp-light[data-lit="beat"] { background: var(--ink); box-shadow: none; }
+.tp-light[data-lit="sub"] { background: var(--graphite); }
+.tp-bpm { min-width: 56px; min-height: var(--touch); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); text-align: center; line-height: 1.15; cursor: pointer; }
+.tp-bpm:hover { background: var(--mist); }
+
+/* the panel */
+.tp-big { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.tp-big .pp-icon-btn { width: var(--control-lg); height: var(--control-lg); background: var(--mist); }
+.tp-big .pp-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.tp-big__value { display: flex; flex-direction: column; align-items: center; }
+.tp-big__num { width: 3.4em; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); font: var(--type-score); letter-spacing: var(--type-score-tracking); font-variant-numeric: tabular-nums; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.tp-big__num::-webkit-inner-spin-button, .tp-big__num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.tp-big__num:hover { background: var(--surface); }
+.tp-big__unit { font: var(--type-label); color: var(--graphite); }
+.tp-center { text-align: center; }
+.tp-tap { width: 100%; min-height: var(--control-lg); touch-action: manipulation; user-select: none; }
+.tp-tap--hit { animation: tp-hit 160ms ease-out; }
+@keyframes tp-hit { from { background: var(--sky-wash); box-shadow: inset 0 0 0 2px var(--sky); } }
+.tp-speed { min-width: 56px; text-align: center; }
+.pp-stepper .pp-icon-btn:disabled { opacity: 0.4; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .tp-tap--hit { animation: none; }
+  .tp-light { transition: none; }
+}

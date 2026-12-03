@@ -57,7 +57,7 @@ function mount(app, shell) {
     const { from, to } = app.range();
     $(WHAT[0][2] + 'Sub').textContent = bar === next ? `Bar ${bar}` : `Bars ${bar} and ${next}`;
     $(WHAT[1][2] + 'Sub').textContent = from === to ? `Bar ${from}` : `Bars ${from} to ${to}`;
-    $(WHAT[2][2] + 'Sub').textContent = `${piece.bars.length} bars, at ${s.tempo}% speed`;
+    $(WHAT[2][2] + 'Sub').textContent = `${piece.bars.length} bars, at ${Math.round(s.tempo)}% speed`;
     $('listenNote').textContent = `Hear it ${app.sound.target === 'midi' ? 'on your piano' : 'on this computer'}, then carry on from bar ${bar}.`;
   }
 

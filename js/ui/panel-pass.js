@@ -2,6 +2,7 @@
 // Pass summary: how a round of Play in time went, with the one big number, the counts, the timing and
 // a next step. A card over Practice that does not stop the music (a non-modal <dialog>).
 import { icon } from './icons.js';
+import { stepSpeed, speedText, SPEED_MIN, SPEED_MAX } from '../tempo.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,7 +75,7 @@ function mount(app) {
 
   function show(s) {
     const tempo = app.settings.tempo;
-    $('passMeta').textContent = `Round ${s.loop + 1} · Play in time · ${tempo}% speed`;
+    $('passMeta').textContent = `Round ${s.loop + 1} · Play in time · ${speedText(tempo)} speed`;
     $('passScore').textContent = s.accuracy == null ? '–' : Math.round(s.accuracy * 100) + '%';
     $('passScore').setAttribute('aria-label', passText(s));
     $('passLine').textContent = verdict(s);
@@ -87,11 +88,13 @@ function mount(app) {
     if (off != null) $('passMark').style.left = `${50 + Math.max(-1, Math.min(1, off / 150)) * 45}%`;
     $('passWrong').hidden = !s.wrong;
     $('passWrongText').textContent = s.wrong === 1 ? '1 wrong key' : `${s.wrong} wrong keys`;
-    // a next step: faster when it went well, slower when it did not
-    tryTempo = s.accuracy == null ? null : s.accuracy >= 0.85 && tempo < 100 ? tempo + 5 : s.accuracy < 0.6 && tempo > 30 ? tempo - 5 : null;
+    // a next step: faster when it went well, slower when it did not. Faster stops once at the tempo in the
+    // file (100%); past it only when you went past it yourself (a file can be slower than the music).
+    const faster = tempo < 100 ? Math.min(100, stepSpeed(tempo, 1)) : tempo > 100 && tempo < SPEED_MAX ? stepSpeed(tempo, 1) : null;
+    tryTempo = s.accuracy == null ? null : s.accuracy >= 0.85 ? faster : s.accuracy < 0.6 && tempo > SPEED_MIN ? stepSpeed(tempo, -1) : null;
     $('passTry').hidden = tryTempo == null;
-    $('passTry').textContent = tryTempo == null ? 'Try' : `Try ${tryTempo}%`;
-    $('passAgain').textContent = `Again at ${tempo}%`;
+    $('passTry').textContent = tryTempo == null ? 'Try' : `Try ${speedText(tryTempo)}`;
+    $('passAgain').textContent = `Again at ${speedText(tempo)}`;
     if (!dialog.open) {
       if (typeof dialog.show === 'function') dialog.show();
       else dialog.open = true;

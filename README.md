@@ -20,7 +20,7 @@ and icon (see [Use it as an app](docs/GUIDE.md#use-it-as-an-app-optional)).
 - **Play in time** (play-along): the music runs in time after a count-in; each note is judged on time, early, late or missed, with a pass summary that tells you if you rush or drag.
 - **Listen first**: hear the phrase, the bars you chose or the whole piece (on your piano, with its own sound), then carry on where you were. *Play it for me before each round* for call and response.
 - **Hands**: right, left or both; *The other hand plays along* while you practise one hand.
-- **Bars and speed**: repeat any bars, speed 30-100%, a click on every beat.
+- **Bars, speed and tempo**: repeat any bars, speed 30-300%, set the BPM or tap it, and a metronome that follows the tempo changes of the piece.
 - **Bar stats**: a strip shows where you slip and suggests the bars worth repeating next; Home shows them too.
 - **Sheet music** drawn from the piece, with the current bar highlighted, plus the original PDF if you have it.
 - **Sustain pedal**: as written in the file or suggested, played by Listen and shown on the sheet and in the falling notes.
@@ -74,6 +74,7 @@ css/components.css   pp- components       css/screens/       one stylesheet per 
 js/app.js            state and engines    js/ui/             screens and panels (shell.js shows them)
 js/midifile.js       MIDI reader          js/midi-writer.js  MIDI writer
 js/piece.js          notes, hands, bars, tempo map
+js/tempo.js          speed, BPM, beats, tap tempo, where the metronome clicks
 js/wait-mode.js      wait mode            js/play-along.js   play-along and Listen engine
 js/midi-input.js     Web MIDI devices     js/sound.js        speakers synth and MIDI out
 js/player.js         plays notes along the clock

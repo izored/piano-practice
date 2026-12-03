@@ -29,6 +29,7 @@ Learning goes faster in small steps: hear it, play one hand slowly, add the othe
 5. **Both hands, still in Learn.**
 6. **Play in time.** Switch the mode to *Play in time* and press `Space`. After a bar of clicks the music runs in time.
    Each note is judged *on time*, *early*, *late* or *missed*. When a pass is above 90%, raise the tempo by 5-10%.
+   Want a set tempo? Click the BPM in the dock and type it, or tap the beat.
 7. **Fix the weak bars.** The bar strip shows where you slip (darker grey = more); *Practise next* in *Bars* suggests what to repeat.
 8. **Record yourself** (*Record*), then listen back (*Play it back*). You hear things you miss while playing.
 
@@ -42,7 +43,7 @@ Tip: turn on **Hear it first** in the dock in Play in time (or *Play it for me b
 | Top bar | *Home*, *Learn* or *Play in time*, your piano (click it if it is not showing up), *Sound*, *Record*, *Settings* |
 | Title | the bar you are in, the piece, *Sheet music* or *Falling notes*, *Listen first*; below the music, what to play now (Learn) or your score (Play in time) |
 | Bar strip | one cell per bar: sky = the bars being repeated, darker grey = more slips; the outline is the current bar |
-| Dock | *Hands*, start again, play or pause, back and skip, *Speed*, and *Bars* to choose what to repeat |
+| Dock | *Hands*, start again, play or pause, back and skip, *Speed*, the metronome and the BPM, and *Bars* to choose what to repeat |
 | Sheet | the music around the current bar, the bar on light blue, the notes to play now in blue |
 | Falling notes | notes come down towards the keys; bar numbers on the left; the other hand is faded |
 | Keyboard | the keys to play now, in the hand's colour |
@@ -66,7 +67,7 @@ The music runs in time. Press `Space` (or *Start*) to begin; one bar of clicks c
 - Each note you should play is judged when you press its key: **on time**, **early** or **late** (the label shows by how many milliseconds), or **missed** if you don't play it. A key that matches no note is **wrong**.
 - The timing window grows at slow tempos, so slow practice is not judged harder than it should be.
 - After each pass you get a summary: the percentage (wrong keys count against it) and whether you tend to **rush** or **drag**.
-- *Click on every beat* (`M`, in *Sound*) clicks on every beat; the first beat of the bar is accented.
+- *Click on every beat* (`M`, or the metronome in the dock) clicks on every beat; the first beat of the bar is accented. See [Tempo and metronome](#tempo-and-metronome).
 
 ## Listen
 
@@ -78,6 +79,26 @@ Press **Listen first** or `H` to hear (in Learn, the play button and `Space` pla
 
 Turn on *Only my hand* to hear just the hand you are practising. It plays at your practice tempo on the *Sound* output.
 Press `Space` or play to pause it and again to carry on from the same note; `H` or `Esc` stops it. Afterwards you continue at the same note (Learn), or the round starts again (Play in time).
+
+## Tempo and metronome
+
+The dock has the **speed** (30% to 300%), the **metronome** (click on / off; its light blinks on every beat, blue on beat 1)
+and the **BPM**, beats a minute. Click the BPM to open *Tempo*:
+
+- **Type a BPM**, or step it with − and +. The speed changes to match: 100% is the tempo in the file.
+- **Tap the beat here**: tap 3 or 4 times on the beat and the tempo follows your taps.
+- *Click on every beat*, and *the notes in between too* for softer clicks on the eighths.
+- The click plays in *Play in time* (the bar of clicks before each round always) and while you listen.
+
+How it counts:
+
+- **A beat is what musicians count**: a quarter note in 4/4 and 3/4, a half note in 2/2, and a dotted quarter
+  (three eighths) in 6/8, 9/8 and 12/8. So a 6/8 bar has 2 beats. *Tempo* says what a beat is in your piece.
+- **The speed multiplies every tempo of the file.** At 150% each part is 1.5 times faster. If the file slows down or
+  speeds up (a *ritardando*, or a recorded pianist's *rubato*), it still does, and the click follows it.
+- **The BPM is the middle tempo of the bars you chose**, times the speed. When the tempo changes inside them,
+  *Tempo* shows from what to what.
+- Some files are slower than the music (a MIDI with no tempo plays at 60). Go past 100% to reach the real tempo.
 
 ## Sound and your piano
 
@@ -202,13 +223,13 @@ If something does not start, the server writes what happened to `%LOCALAPPDATA%\
 
 ## Share a practice setup
 
-Add options to the app's address to open it on a piece, bars, hands, mode and tempo:
+Add options to the app's address to open it on a piece, bars, hands, mode and speed:
 
 ```
 https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hands=RL&mode=wait&tempo=70
 ```
 
-`piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`.
+`piece` is the file name without `.mid`, `hands` is `R`, `L` or `RL`, `mode` is `wait` or `play`, `tempo` is the speed in percent (30 to 300).
 `pedal` is `file` (as written), `auto` (suggested) or `off`.
 `open=settings`, `open=guide`, `open=news` or `open=help` opens that page; `open=home`, `open=connect` or `open=practice` opens that screen.
 
@@ -225,7 +246,7 @@ https://izored.github.io/piano-practice/?piece=demo-ode-to-joy&from=9&to=12&hand
 | `←` `→` | back one note / skip one note (Learn) · during Listen: a bar back / forward |
 | `L` | repeat the bars on / off |
 | `M` | click on every beat on / off |
-| `[` `]` (or `-` `+`) | tempo −5% / +5% |
+| `[` `]` (or `-` `+`) | speed −5% / +5% (to the next multiple of 5) |
 
 ## Troubleshooting
 
