@@ -2,6 +2,21 @@
 
 All notable changes to Piano Practice are listed here.
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- **BPM and a metronome next to the speed.** In the dock: the click on or off (`M`), with a light that blinks on every beat (blue on beat 1), and the BPM, beats a minute.
+- **Tempo**, opened from the BPM: type a BPM or step it with − and +, **tap the beat** to set it, *Click on every beat*, and *the notes in between too* for softer clicks on the eighths. It says what a beat is in your piece.
+- The click plays while you listen too, not only in Play in time.
+
+### Changed
+
+- **The speed goes up to 300%** (it stopped at 100%). Some files are slower than the music: a MIDI with no tempo plays at 60.
+- The speed multiplies every tempo of the file, so a piece that slows down or speeds up still does, and the click follows it. When the tempo changes inside the bars you chose, *Tempo* shows from what to what.
+- The BPM is the middle tempo of the bars you chose, and it counts the beat musicians count: a dotted quarter in 6/8, 9/8 and 12/8 (2 clicks in a 6/8 bar, it was 6), a half note in 2/2.
+- `[` and `]` step the speed to the next multiple of 5. After a round, *Try faster* stops at 100%, and goes past it only if you did.
+
 ## [0.5.2] - 2026-11-27
 
 ### Fixed
@@ -102,6 +117,7 @@ All notable changes to Piano Practice are listed here.
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
+[0.6.0]: https://github.com/izored/piano-practice/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/izored/piano-practice/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/izored/piano-practice/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/izored/piano-practice/compare/v0.4.0...v0.5.0
