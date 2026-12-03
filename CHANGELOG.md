@@ -2,6 +2,18 @@
 
 All notable changes to Piano Practice are listed here.
 
+## [0.6.1] - 2026-12-03
+
+### Fixed
+
+- **Repeat until I choose others** repeats a Listen too. A Listen you start (*Listen first*, `H`, or play in Learn) plays again and again until you stop it (`Esc`, `H` or *Stop listening*): hear a piece for as long as you like before you play it. It played once before.
+
+### Changed
+
+- Play in Learn, with Repeat on, goes round the bars you chose, from the bar you are in.
+- Choose other bars while a Listen repeats and it carries on with those. Turn Repeat off and this round is the last.
+- *Hear it first* still plays once, then it is your turn. To play the bars once in time, use *Play in time*.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
@@ -117,6 +129,7 @@ All notable changes to Piano Practice are listed here.
 - 88-key on-screen keyboard with one colour per hand, and falling notes with bar lines.
 - Practice controls: right hand, left hand or both; bar range with loop; tempo 30-100%; look-ahead; bigger keys; note names.
 
+[0.6.1]: https://github.com/izored/piano-practice/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/izored/piano-practice/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/izored/piano-practice/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/izored/piano-practice/compare/v0.5.0...v0.5.1
